@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use DrugPollutR, please cite the software and associated manuscript."
+title: "DrugPollutR: Explore aquatic occurrence data and select environmentally grounded doses"
+version: 0.1.0
+authors:
+  - family-names: Martin
+    given-names: Jake M.
+    orcid: "https://orcid.org/0000-0001-9544-9094"
+  - family-names: Brand
+    given-names: Jack A.
+    orcid: "https://orcid.org/0000-0003-3312-941X"
+repository-code: "https://github.com/JakeMartinResearch/DrugPollutR"
+license: MIT

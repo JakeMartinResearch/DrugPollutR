@@ -1,0 +1,36 @@
+Package: DrugPollutR
+Title: Explore Aquatic Occurrence Data and Select Environmentally Grounded Doses
+Version: 0.1.0
+Authors@R:
+    c(
+        person("Jake", "Martin", email = "jake.martin@deakin.edu.au", role = c("aut", "cre"),
+               comment = c(ORCID = "0000-0001-9544-9094")),
+        person("Jack", "Brand", role = "aut",
+               comment = c(ORCID = "0000-0003-3312-941X"))
+    )
+Author: Jake Martin [aut, cre] (<https://orcid.org/0000-0001-9544-9094>),
+    Jack Brand [aut] (<https://orcid.org/0000-0003-3312-941X>)
+Maintainer: Jake Martin <jake.martin@deakin.edu.au>
+Description: Provides a Shiny application for searching harmonized aquatic
+    contaminant occurrence records, summarizing measured environmental
+    concentrations, and generating candidate dose series for ecotoxicology
+    experiments.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Depends:
+    R (>= 4.2.0)
+Imports:
+    bslib,
+    data.table,
+    dplyr,
+    DT,
+    ggplot2,
+    patchwork,
+    scales,
+    shiny,
+    shinyWidgets
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3

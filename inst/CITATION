@@ -1,0 +1,19 @@
+citHeader("To cite DrugPollutR in publications, use:")
+
+citEntry(
+  entry = "Manual",
+  title = "DrugPollutR: Explore aquatic occurrence data and select environmentally grounded doses",
+  author = c(
+    person("Jake M.", "Martin"),
+    person("Jack A.", "Brand")
+  ),
+  year = "2026",
+  note = "R package version 0.1.0",
+  url = "https://github.com/JakeMartinResearch/DrugPollutR",
+  textVersion = paste(
+    "Martin JM, Brand JA (2026).",
+    "DrugPollutR: Explore aquatic occurrence data and select environmentally grounded doses.",
+    "R package version 0.1.0.",
+    "https://github.com/JakeMartinResearch/DrugPollutR"
+  )
+)
