@@ -5,7 +5,7 @@
 occurrence_doses(name = NULL, CAS = NULL, CID = NULL,
   matrix = c("combined", "surfacewater", "effluent"),
   group_related = TRUE, central_tendency = "median",
-  min_spacing = 3.2, max_doses = 5, center_dose = 1)
+  spacing_factor = 3.2, n_doses = 5, center_dose = 1)
 }
 \arguments{
 \item{name}{Optional compound name or vector of compound names.}
@@ -14,10 +14,10 @@ occurrence_doses(name = NULL, CAS = NULL, CID = NULL,
 \item{matrix}{Matrix filter: \code{"combined"}, \code{"surfacewater"}, or \code{"effluent"}.}
 \item{group_related}{Whether to pool records using the supplied parent-compound mapping. This includes salts, synonyms, esters and some conjugates and transformation products; it is not restricted to salts.}
 \item{central_tendency}{One of \code{"median"}, \code{"mean"}, or \code{"mode"}.}
-\item{min_spacing}{Finite multiplicative spacing factor greater than one.}
-\item{max_doses}{Number of candidate doses to return: a finite integer of at least three.}
+\item{spacing_factor}{Finite multiplicative spacing factor greater than one.}
+\item{n_doses}{Number of candidate doses to return: a finite integer of at least three.}
 \item{center_dose}{Dose position occupied by the selected central tendency: an
-integer from one to \code{max_doses}. The default is \code{1}, placing the
+integer from one to \code{n_doses}. The default is \code{1}, placing the
 selected statistic at the lowest dose. Positions run from the lowest to the highest dose.}
 }
 \description{
@@ -30,7 +30,7 @@ unstable, but the candidate series is still returned.
 
 Returns a fixed geometric series with no automatic lower concentration cutoff.
 For each dose position \code{i}, the concentration is
-\code{center * min_spacing^(i - center_dose)}. See \code{\link{select_doses}}
+\code{center * spacing_factor^(i - center_dose)}. See \code{\link{select_doses}}
 for the range labels and returned fields. Bundled concentrations are in micrograms
 per litre.
 }

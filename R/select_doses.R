@@ -1,8 +1,8 @@
 select_doses <- function(data,
                          variable,
                          central_tendency = "median",
-                         min_spacing = 3.2,
-                         max_doses = 5,
+                         spacing_factor = 3.2,
+                         n_doses = 5,
                          center_dose = 1) {
   values <- data[[variable]]
   values <- values[is.finite(values) & values > 0]
@@ -15,17 +15,17 @@ select_doses <- function(data,
     stop("Dose selection needs at least 2 unique positive values.", call. = FALSE)
   }
 
-  if (length(min_spacing) != 1 || !is.finite(min_spacing) || min_spacing <= 1) {
+  if (length(spacing_factor) != 1 || !is.finite(spacing_factor) || spacing_factor <= 1) {
     stop("Dose spacing factor must be greater than 1.", call. = FALSE)
   }
 
-  if (length(max_doses) != 1 || !is.finite(max_doses) ||
-      max_doses < 3 || max_doses != floor(max_doses)) {
+  if (length(n_doses) != 1 || !is.finite(n_doses) ||
+      n_doses < 3 || n_doses != floor(n_doses)) {
     stop("Number of doses must be an integer of at least 3.", call. = FALSE)
   }
 
   if (length(center_dose) != 1 || !is.finite(center_dose) ||
-      center_dose != floor(center_dose) || center_dose < 1 || center_dose > max_doses) {
+      center_dose != floor(center_dose) || center_dose < 1 || center_dose > n_doses) {
     stop("Center dose must be an integer between 1 and the number of doses.", call. = FALSE)
   }
 
@@ -49,7 +49,7 @@ select_doses <- function(data,
   max_val <- max(values)
   min_val <- min(values)
 
-  dose_list <- center * min_spacing^(seq_len(max_doses) - center_dose)
+  dose_list <- center * spacing_factor^(seq_len(n_doses) - center_dose)
 
   if (any(!is.finite(dose_list) | dose_list <= 0)) {
     stop("These settings exceed numerical limits. Reduce the number of doses or spacing.", call. = FALSE)
@@ -106,7 +106,7 @@ select_doses <- function(data,
     format(min_val, digits = 4), "-", format(max_val, digits = 4), "."
   )
   plot_doses <- dose_df
-  plot_doses$label_height <- 0.04 + 0.06 * ((seq_len(max_doses) - 1) %% 3)
+  plot_doses$label_height <- 0.04 + 0.06 * ((seq_len(n_doses) - 1) %% 3)
 
   base_plot <- ggplot2::ggplot(dens_df, ggplot2::aes(x = x, y = y)) +
     ggplot2::geom_line(linewidth = 1.2) +

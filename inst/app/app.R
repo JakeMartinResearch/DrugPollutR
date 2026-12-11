@@ -62,7 +62,7 @@ make_choice_vector <- function(search_type, key_dt) {
   sort(vals)
 }
 
-dose_input_status <- function(dat, max_doses, spacing, center_dose = NULL) {
+dose_input_status <- function(dat, n_doses, spacing, center_dose = NULL) {
   messages <- character()
   level <- "success"
   
@@ -101,15 +101,15 @@ dose_input_status <- function(dat, max_doses, spacing, center_dose = NULL) {
     messages <- c(messages, "Dose spacing factor must be greater than 1.")
   }
   
-  if (length(max_doses) != 1 || !is.finite(max_doses) ||
-      max_doses < 3 || max_doses != floor(max_doses)) {
+  if (length(n_doses) != 1 || !is.finite(n_doses) ||
+      n_doses < 3 || n_doses != floor(n_doses)) {
     level <- "danger"
     messages <- c(messages, "Number of doses must be an integer of at least 3.")
   }
 
   if (!is.null(center_dose) &&
       (length(center_dose) != 1 || !is.finite(center_dose) ||
-       center_dose != floor(center_dose) || center_dose < 1 || center_dose > max_doses)) {
+       center_dose != floor(center_dose) || center_dose < 1 || center_dose > n_doses)) {
     level <- "danger"
     messages <- c(messages, "Choose a center dose between D1 and the number of doses.")
   }
@@ -245,7 +245,7 @@ ui <- navbarPage(
           choices = c("Median" = "median", "Mean" = "mean", "Mode (estimated)" = "mode")
         ),
         numericInput(
-          "max_doses",
+          "n_doses",
           "Number of doses",
           5,
           min = 3,
@@ -300,8 +300,8 @@ ui <- navbarPage(
 # -----------------------------------------------------------------------
 server <- function(input, output, session) {
 
-  observeEvent(input$max_doses, {
-    n <- input$max_doses
+  observeEvent(input$n_doses, {
+    n <- input$n_doses
     req(length(n) == 1, is.finite(n), n >= 3, n == floor(n))
     selected <- suppressWarnings(as.numeric(input$center_dose))
     if (length(selected) != 1 || !is.finite(selected)) {
@@ -591,7 +591,7 @@ server <- function(input, output, session) {
       )
     }
     
-    status <- dose_input_status(dat, input$max_doses, input$spacing, as.numeric(input$center_dose))
+    status <- dose_input_status(dat, input$n_doses, input$spacing, as.numeric(input$center_dose))
     
     if (length(status$messages) == 0) {
       return(
@@ -614,8 +614,8 @@ server <- function(input, output, session) {
       matrix = input$matrix,
       group_related = isTRUE(input$group_related),
       central_tendency = input$central,
-      max_doses = input$max_doses,
-      min_spacing = input$spacing,
+      n_doses = input$n_doses,
+      spacing_factor = input$spacing,
       center_dose = as.numeric(input$center_dose)
     )
   })
@@ -624,7 +624,7 @@ server <- function(input, output, session) {
   dose_results <- eventReactive(input$run_doses, {
     dat <- dose_filtered_data()
     settings <- dose_settings()
-    status <- dose_input_status(dat, input$max_doses, input$spacing, settings$center_dose)
+    status <- dose_input_status(dat, input$n_doses, input$spacing, settings$center_dose)
     
     if (status$level == "danger") {
       return(list(
@@ -644,8 +644,8 @@ server <- function(input, output, session) {
           data             = dat,
           variable         = "value",
           central_tendency = input$central,
-          min_spacing      = input$spacing,
-          max_doses        = input$max_doses,
+          spacing_factor   = input$spacing,
+          n_doses          = input$n_doses,
           center_dose      = settings$center_dose
         ),
         warning = function(w) {
@@ -823,8 +823,8 @@ server <- function(input, output, session) {
         central_tendency = res$settings$central_tendency,
         center_dose = res$settings$center_dose,
         center_value = value[relative_observed == "center"],
-        number_of_doses = res$settings$max_doses,
-        spacing_factor = res$settings$min_spacing,
+        number_of_doses = res$settings$n_doses,
+        spacing_factor = res$settings$spacing_factor,
         observed_min = res$observed_min,
         observed_max = res$observed_max,
         n_observations = res$n_observations,

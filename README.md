@@ -58,8 +58,8 @@ result <- occurrence_doses(
   name = "fluoxetine",
   matrix = "surfacewater",
   central_tendency = "median",
-  max_doses = 5,
-  min_spacing = 3.2,
+  n_doses = 5,
+  spacing_factor = 3.2,
   center_dose = 1
 )
 

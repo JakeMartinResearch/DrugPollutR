@@ -200,8 +200,8 @@ occurrence_doses <- function(name = NULL,
                              matrix = c("combined", "surfacewater", "effluent"),
                              group_related = TRUE,
                              central_tendency = "median",
-                             min_spacing = 3.2,
-                             max_doses = 5,
+                             spacing_factor = 3.2,
+                             n_doses = 5,
                              center_dose = 1) {
   dat <- occurrence_data(
     name = name,
@@ -220,8 +220,8 @@ occurrence_doses <- function(name = NULL,
     data = dat,
     variable = "value",
     central_tendency = central_tendency,
-    min_spacing = min_spacing,
-    max_doses = max_doses,
+    spacing_factor = spacing_factor,
+    n_doses = n_doses,
     center_dose = center_dose
   )
 }

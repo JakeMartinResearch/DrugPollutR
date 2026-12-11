@@ -3,17 +3,17 @@
 \title{Select candidate ecotoxicology doses from occurrence data}
 \usage{
 select_doses(data, variable, central_tendency = "median",
-  min_spacing = 3.2, max_doses = 5, center_dose = 1)
+  spacing_factor = 3.2, n_doses = 5, center_dose = 1)
 }
 \arguments{
 \item{data}{A data frame containing concentration values.}
 \item{variable}{Name of the numeric concentration column.}
 \item{central_tendency}{One of \code{"median"}, \code{"mean"}, or \code{"mode"}.
 The mode is estimated from a kernel density over the observed range.}
-\item{min_spacing}{Finite multiplicative spacing factor greater than one.}
-\item{max_doses}{Number of candidate doses to return: a finite integer of at least three.}
+\item{spacing_factor}{Finite multiplicative spacing factor greater than one.}
+\item{n_doses}{Number of candidate doses to return: a finite integer of at least three.}
 \item{center_dose}{Dose position occupied by the selected central tendency: an
-integer from one to \code{max_doses}. The default is \code{1}, placing the
+integer from one to \code{n_doses}. The default is \code{1}, placing the
 selected statistic at the lowest dose. Positions run from the lowest to the highest dose.}
 }
 \description{
@@ -27,8 +27,8 @@ is issued that dose selection may be unstable; the candidate series is still
 returned. These checks do not establish that the data represent environmental
 exposure.
 
-For positions \code{i = 1, ..., max_doses}, concentrations are
-\code{center * min_spacing^(i - center_dose)}, where \code{center} is the
+For positions \code{i = 1, ..., n_doses}, concentrations are
+\code{center * spacing_factor^(i - center_dose)}, where \code{center} is the
 selected statistic. By default, the statistic occupies D1 and all subsequent
 doses are higher.
 
