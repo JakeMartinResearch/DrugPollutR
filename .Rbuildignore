@@ -16,3 +16,5 @@
 ^CITATION[.]cff$
 ^README[.]Rmd$
 ^LICENSE[.]md$
+^.*\.Rproj$
+^\.Rproj\.user$

@@ -70,11 +70,11 @@ read_occurrence_data <- function(positive_only = TRUE) {
 }
 
 filter_compound_key <- function(key_dt,
-                                Name = NULL,
+                                name = NULL,
                                 CAS = NULL,
                                 CID = NULL) {
-  if (!is.null(Name)) {
-    key_dt <- key_dt[key_dt[["compound_name"]] %in% as.character(Name), , drop = FALSE]
+  if (!is.null(name)) {
+    key_dt <- key_dt[key_dt[["compound_name"]] %in% as.character(name), , drop = FALSE]
   }
 
   if (!is.null(CAS)) {
@@ -88,34 +88,34 @@ filter_compound_key <- function(key_dt,
   key_dt
 }
 
-compound_key <- function(Name = NULL,
+compound_key <- function(name = NULL,
                          CAS = NULL,
                          CID = NULL) {
   key_dt <- read_compound_key()
 
   filter_compound_key(
     key_dt = key_dt,
-    Name = Name,
+    name = name,
     CAS = CAS,
     CID = CID
   )
 }
 
-occurrence_data <- function(Name = NULL,
+occurrence_data <- function(name = NULL,
                             CAS = NULL,
                             CID = NULL,
-                            matrix = c("Combined", "surfacewater", "effluent"),
-                            group_parents = TRUE,
+                            matrix = c("combined", "surfacewater", "effluent"),
+                            group_related = TRUE,
                             positive_only = TRUE) {
   matrix <- match.arg(matrix)
 
   dat <- read_occurrence_data(positive_only = positive_only)
 
-  has_query <- !is.null(Name) || !is.null(CAS) || !is.null(CID)
+  has_query <- !is.null(name) || !is.null(CAS) || !is.null(CID)
 
   if (isTRUE(has_query)) {
     key_dt <- compound_key(
-      Name = Name,
+      name = name,
       CAS = CAS,
       CID = CID
     )
@@ -124,7 +124,7 @@ occurrence_data <- function(Name = NULL,
       return(dat[0])
     }
 
-    if (isTRUE(group_parents)) {
+    if (isTRUE(group_related)) {
       keep_vals <- unique(key_dt$parent_compound)
       keep_vals <- keep_vals[!is.na(keep_vals) & nzchar(keep_vals)]
       dat <- dat[dat[["parent_compound"]] %in% keep_vals, , drop = FALSE]
@@ -135,25 +135,25 @@ occurrence_data <- function(Name = NULL,
     }
   }
 
-  if (matrix != "Combined") {
+  if (matrix != "combined") {
     dat <- dat[dat[["matrix_group"]] == matrix, , drop = FALSE]
   }
 
   dat
 }
 
-occurrence_summary <- function(Name = NULL,
+occurrence_summary <- function(name = NULL,
                                CAS = NULL,
                                CID = NULL,
-                               matrix = c("Combined", "surfacewater", "effluent"),
-                               group_parents = TRUE,
+                               matrix = c("combined", "surfacewater", "effluent"),
+                               group_related = TRUE,
                                positive_only = TRUE) {
   dat <- occurrence_data(
-    Name = Name,
+    name = name,
     CAS = CAS,
     CID = CID,
     matrix = matrix,
-    group_parents = group_parents,
+    group_related = group_related,
     positive_only = positive_only
   )
 
@@ -161,7 +161,7 @@ occurrence_summary <- function(Name = NULL,
     return(data.table::data.table())
   }
 
-  group_var <- if (isTRUE(group_parents)) {
+  group_var <- if (isTRUE(group_related)) {
     "parent_compound"
   } else {
     "compound_name"
@@ -175,51 +175,45 @@ occurrence_summary <- function(Name = NULL,
     values <- group_dat[["value"]]
 
     data.table::data.table(
-      group_value = group_val,
       compound_name = paste(sort(unique(group_dat[["compound_name"]])), collapse = "; "),
       compound_cas = paste(sort(unique(group_dat[["compound_cas"]])), collapse = "; "),
       parent_compound = paste(sort(unique(group_dat[["parent_compound"]])), collapse = "; "),
       N = length(values),
-      Mean = round(mean(values, na.rm = TRUE), 3),
-      Median = round(stats::median(values, na.rm = TRUE), 3),
-      Min = round(min(values, na.rm = TRUE), 3),
-      Max = round(max(values, na.rm = TRUE), 3),
-      SD = round(stats::sd(values, na.rm = TRUE), 3),
-      Q05 = round(stats::quantile(values, 0.05, na.rm = TRUE), 3),
-      Q95 = round(stats::quantile(values, 0.95, na.rm = TRUE), 3)
+      Mean = round(mean(values, na.rm = TRUE), 4),
+      Median = round(stats::median(values, na.rm = TRUE), 4),
+      Min = round(min(values, na.rm = TRUE), 4),
+      Max = round(max(values, na.rm = TRUE), 4),
+      SD = round(stats::sd(values, na.rm = TRUE), 4),
+      Q05 = round(stats::quantile(values, 0.05, na.rm = TRUE), 4),
+      Q95 = round(stats::quantile(values, 0.95, na.rm = TRUE), 4)
     )
   })
 
   summary_dt <- data.table::rbindlist(summary_list)
-  data.table::setnames(summary_dt, "group_value", group_var)
+  data.table::setcolorder(summary_dt, c(group_var, setdiff(names(summary_dt), group_var)))
   summary_dt[]
 }
 
-occurrence_doses <- function(Name = NULL,
+occurrence_doses <- function(name = NULL,
                              CAS = NULL,
                              CID = NULL,
-                             matrix = c("Combined", "surfacewater", "effluent"),
-                             group_parents = TRUE,
+                             matrix = c("combined", "surfacewater", "effluent"),
+                             group_related = TRUE,
                              central_tendency = "median",
                              min_spacing = 3.2,
                              max_doses = 5,
-                             LOQ = NULL,
-                             limit_to_observed = FALSE) {
+                             center_dose = 1) {
   dat <- occurrence_data(
-    Name = Name,
+    name = name,
     CAS = CAS,
     CID = CID,
     matrix = matrix,
-    group_parents = group_parents,
+    group_related = group_related,
     positive_only = TRUE
   )
 
   if (nrow(dat) == 0) {
     stop("No matching positive occurrence records found.", call. = FALSE)
-  }
-
-  if (is.null(LOQ)) {
-    LOQ <- max(0.1, min(dat$value, na.rm = TRUE) * 0.01)
   }
 
   select_doses(
@@ -228,7 +222,6 @@ occurrence_doses <- function(Name = NULL,
     central_tendency = central_tendency,
     min_spacing = min_spacing,
     max_doses = max_doses,
-    LOQ = LOQ,
-    limit_to_observed = limit_to_observed
+    center_dose = center_dose
   )
 }

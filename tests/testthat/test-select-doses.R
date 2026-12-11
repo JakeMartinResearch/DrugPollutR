@@ -1,19 +1,101 @@
-test_that("select_doses returns the requested number of doses", {
-  dat <- data.frame(value = c(0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4))
-
-  res <- select_doses(dat, "value", max_doses = 5, LOQ = 0.01)
-
-  expect_error(stopifnot(inherits(res$doses, "data.frame")), NA)
-  expect_error(stopifnot(nrow(res$doses) == 5), NA)
-  expect_error(stopifnot(all(res$doses$value > 0)), NA)
-  expect_error(stopifnot(all(diff(res$doses$value) > 0)), NA)
+test_that("D1 is the default anchor and outputs have the requested schema", {
+  dat <- data.frame(value = rep(c(1, 2, 4, 8, 16), 3))
+  res <- select_doses(dat, "value", min_spacing = 2)
+  expect_named(res, c("doses", "summary", "plot"))
+  expect_named(res$doses, c("dose", "value", "relative_observed"))
+  expect_equal(res$doses$value, c(4, 8, 16, 32, 64))
+  expect_equal(res$doses$relative_observed, c("center", "within", "within", "above", "above"))
+  expect_named(res$summary, c(
+    "percent_distribution_covered", "observations_within_range",
+    "observations_above_range", "observations_below_range",
+    "lowest_difference", "highest_difference"
+  ))
+  expect_equal(unname(unlist(res$summary)), c(60, 9, 0, 6, 3, 48))
+  even <- select_doses(dat, "value", min_spacing = 2, max_doses = 4)
+  expect_equal(even$doses$value, c(4, 8, 16, 32))
+  expect_equal(even$doses$relative_observed[1], "center")
 })
 
-test_that("select_doses rejects invalid inputs", {
-  dat <- data.frame(value = c(1, 2))
+test_that("the selected statistic can occupy the middle or last dose", {
+  dat <- data.frame(value = rep(c(1, 2, 4, 8, 16), 3))
+  middle <- select_doses(dat, "value", min_spacing = 2, center_dose = 3)
+  last <- select_doses(dat, "value", min_spacing = 2, center_dose = 5)
+  expect_equal(middle$doses$value, c(1, 2, 4, 8, 16))
+  expect_equal(middle$doses$relative_observed, c("within", "within", "center", "within", "within"))
+  expect_equal(unname(unlist(middle$summary)), c(100, 15, 0, 0, 0, 0))
+  expect_equal(last$doses$value, c(0.25, 0.5, 1, 2, 4))
+  expect_equal(last$doses$relative_observed, c("below", "below", "within", "within", "center"))
+  expect_equal(last$summary$lowest_difference, -0.75)
+  expect_equal(last$summary$highest_difference, -12)
+})
 
-  expect_error(select_doses(dat, "value"), "Not enough data points")
-  expect_error(select_doses(data.frame(value = c(1, 1, 1)), "value"), "at least 2 unique")
-  expect_error(select_doses(data.frame(value = c(1, 2, 3)), "value", min_spacing = 1), "greater than 1")
-  expect_error(select_doses(data.frame(value = c(1, 2, 3)), "value", central_tendency = "bad"), "Invalid")
+test_that("small concentrations are retained without a lower cutoff", {
+  dat <- data.frame(value = rep(c(0.0001, 0.0002, 0.0004, 0.0008, 0.0016), 3))
+  res <- select_doses(dat, "value", min_spacing = 2, center_dose = 3)
+  expect_equal(res$doses$value, unique(dat$value))
+  expect_equal(nrow(res$doses), 5)
+  expect_true(all(res$doses$value < 0.1))
+})
+
+test_that("candidate flags and observation coverage use their respective ranges", {
+  dat <- data.frame(value = rep(c(0.1, 0.2, 0.3), 4))
+  res <- select_doses(dat, "value", min_spacing = 2, center_dose = 3)
+  expect_equal(res$doses$value, c(0.05, 0.1, 0.2, 0.4, 0.8))
+  expect_equal(res$doses$relative_observed, c("below", "within", "center", "above", "above"))
+  expect_equal(unname(unlist(res$summary)), c(100, 12, 0, 0, -0.05, 0.5))
+  narrow <- select_doses(data.frame(value = 1:11), "value", min_spacing = 1.1, max_doses = 3, center_dose = 2)
+  expect_equal(narrow$summary$observations_within_range, 1)
+  expect_equal(narrow$summary$observations_above_range, 5)
+  expect_equal(narrow$summary$observations_below_range, 5)
+  expect_equal(narrow$summary$percent_distribution_covered, 100 / 11)
+  expect_equal(sum(narrow$summary[2:4]), 11)
+})
+
+test_that("observed endpoints tolerate floating-point differences", {
+  dat <- data.frame(value = rep(c(0.1 * (1 + 1e-12), 0.2, 0.4 * (1 - 1e-12)), 4))
+  res <- select_doses(dat, "value", min_spacing = 2, max_doses = 3, center_dose = 2)
+  expect_equal(res$doses$value, c(0.1, 0.2, 0.4))
+  expect_equal(res$doses$relative_observed, c("within", "center", "within"))
+  expect_equal(res$summary$observations_within_range, 12)
+  expect_equal(res$summary$percent_distribution_covered, 100)
+})
+
+test_that("mean and estimated mode provide alternative anchors", {
+  dat <- data.frame(value = rep(c(1, 1, 1, 100), 3))
+  mean_res <- select_doses(dat, "value", central_tendency = "mean")
+  mode_res <- select_doses(dat, "value", central_tendency = "mode")
+  expect_equal(mean_res$doses$value[1], 25.75)
+  expect_gte(mode_res$doses$value[1], 1)
+  expect_lte(mode_res$doses$value[1], 100)
+  expect_equal(mode_res$doses$relative_observed[1], "center")
+})
+
+test_that("sparse warnings count retained values and include both boundaries", {
+  for (n_values in c(3, 10)) {
+    dat <- data.frame(value = c(seq_len(n_values), 0, -1, NA, NaN, Inf, -Inf))
+    expect_warning(
+      res <- select_doses(dat, "value"),
+      paste0("Only ", n_values, " positive concentration values")
+    )
+    expect_equal(nrow(res$doses), 5)
+    expect_equal(res$doses$value[1], stats::median(seq_len(n_values)))
+    expect_equal(sum(res$summary[2:4]), n_values)
+  }
+  expect_warning(select_doses(data.frame(value = 1:11), "value"), NA)
+})
+
+test_that("select_doses rejects insufficient data and invalid design settings", {
+  dat <- data.frame(value = 1:11)
+  expect_error(select_doses(data.frame(value = c(1, 2)), "value"))
+  expect_error(select_doses(data.frame(value = c(1, 1, 1)), "value"))
+  expect_error(select_doses(dat, "value", central_tendency = "bad"))
+  for (spacing in c(1, Inf, NA_real_)) {
+    expect_error(select_doses(dat, "value", min_spacing = spacing))
+  }
+  for (n_doses in c(2, 3.5, Inf, NA_real_)) {
+    expect_error(select_doses(dat, "value", max_doses = n_doses))
+  }
+  for (position in c(0, 6, 2.5, Inf, NA_real_)) {
+    expect_error(select_doses(dat, "value", center_dose = position))
+  }
 })

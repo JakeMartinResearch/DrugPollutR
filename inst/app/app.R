@@ -62,7 +62,7 @@ make_choice_vector <- function(search_type, key_dt) {
   sort(vals)
 }
 
-dose_input_status <- function(dat, max_doses, spacing) {
+dose_input_status <- function(dat, max_doses, spacing, center_dose = NULL) {
   messages <- character()
   level <- "success"
   
@@ -96,14 +96,22 @@ dose_input_status <- function(dat, max_doses, spacing) {
     messages <- c(messages, "Dose selection needs at least 2 unique positive values to build the density plot.")
   }
   
-  if (is.na(spacing) || spacing <= 1) {
+  if (length(spacing) != 1 || !is.finite(spacing) || spacing <= 1) {
     level <- "danger"
     messages <- c(messages, "Dose spacing factor must be greater than 1.")
   }
   
-  if (is.na(max_doses) || max_doses < 3) {
+  if (length(max_doses) != 1 || !is.finite(max_doses) ||
+      max_doses < 3 || max_doses != floor(max_doses)) {
     level <- "danger"
-    messages <- c(messages, "Number of doses must be at least 3.")
+    messages <- c(messages, "Number of doses must be an integer of at least 3.")
+  }
+
+  if (!is.null(center_dose) &&
+      (length(center_dose) != 1 || !is.finite(center_dose) ||
+       center_dose != floor(center_dose) || center_dose < 1 || center_dose > max_doses)) {
+    level <- "danger"
+    messages <- c(messages, "Choose a center dose between D1 and the number of doses.")
   }
   
   list(level = level, messages = messages)
@@ -161,12 +169,12 @@ ui <- navbarPage(
         uiOutput("compound_search_ui"),
         
         checkboxInput(
-          "group_parents",
+          "group_related",
           label = tags$span(
-            "Group by parent compound",
+            "Group related compounds",
             tags$small(
               class = "text-muted d-block",
-              "Combines related forms under parent_compound"
+              "Uses the supplied parent mapping; includes salts, synonyms and other derivatives"
             )
           ),
           value = TRUE
@@ -177,8 +185,8 @@ ui <- navbarPage(
         selectInput(
           "matrix",
           "Matrix type",
-          choices = c("Combined", "effluent", "surfacewater"),
-          selected = "Combined"
+          choices = c("combined", "effluent", "surfacewater"),
+          selected = "combined"
         ),
         
         actionButton(
@@ -234,20 +242,31 @@ ui <- navbarPage(
         selectInput(
           "central",
           "Central tendency",
-          choices = c("median", "mean", "mode")
+          choices = c("Median" = "median", "Mean" = "mean", "Mode (estimated)" = "mode")
         ),
         numericInput(
           "max_doses",
           "Number of doses",
           5,
           min = 3,
-          max = 10
+          max = 10,
+          step = 1
         ),
         numericInput(
           "spacing",
           "Dose spacing factor",
-          3.2
+          3.2,
+          min = 1,
+          step = 0.1
         ),
+        selectInput(
+          "center_dose",
+          "Dose set to the central tendency",
+          choices = stats::setNames(1:5, paste0("D", 1:5)),
+          selected = 1
+        ),
+        helpText("D1 is the lowest dose. The selected dose equals the observed mean, median, or estimated mode."),
+        helpText("Doses outside the observed range are retained and flagged in the results and download."),
         hr(),
         
         uiOutput("dose_result_picker_ui"),
@@ -258,10 +277,17 @@ ui <- navbarPage(
         actionButton("run_doses", "Generate doses")
       ),
       mainPanel(
-        h3("Recommended doses (µg/L)"),
+        h3("Candidate doses (µg/L)"),
+        uiOutput("dose_result_note"),
         DTOutput("dose_table"),
+        helpText("The table displays six significant figures. The download retains full numerical precision."),
         br(),
         downloadButton("download_doses", "Download dose table"),
+        br(), br(),
+        h3("Dose-series summary"),
+        DTOutput("dose_summary_table"),
+        helpText("Observation counts compare the observed concentrations with the selected dose range. Boundary differences are dose minus observed concentration, in micrograms per litre."),
+        downloadButton("download_dose_summary", "Download dose summary"),
         br(), br(),
         plotOutput("dose_plot", height = "600px")
       )
@@ -273,6 +299,21 @@ ui <- navbarPage(
 # Server
 # -----------------------------------------------------------------------
 server <- function(input, output, session) {
+
+  observeEvent(input$max_doses, {
+    n <- input$max_doses
+    req(length(n) == 1, is.finite(n), n >= 3, n == floor(n))
+    selected <- suppressWarnings(as.numeric(input$center_dose))
+    if (length(selected) != 1 || !is.finite(selected)) {
+      selected <- 1
+    }
+    updateSelectInput(
+      session,
+      "center_dose",
+      choices = stats::setNames(seq_len(n), paste0("D", seq_len(n))),
+      selected = min(max(selected, 1), n)
+    )
+  })
   
   # Dynamic autocomplete dropdown based on selected search type
   output$compound_search_ui <- renderUI({
@@ -322,7 +363,7 @@ server <- function(input, output, session) {
     dat <- matched_key()
     req(nrow(dat) > 0)
     
-    if (isTRUE(input$group_parents)) {
+    if (isTRUE(input$group_related)) {
       vals <- unique(dat$parent_compound)
       vals <- vals[!is.na(vals) & nzchar(vals)]
       vals <- sort(vals)
@@ -339,7 +380,7 @@ server <- function(input, output, session) {
     dat <- matched_key()
     req(nrow(dat) > 0)
     
-    if (isTRUE(input$group_parents)) {
+    if (isTRUE(input$group_related)) {
       vals <- unique(dat$parent_compound)
     } else {
       vals <- unique(dat$compound_name)
@@ -364,13 +405,13 @@ server <- function(input, output, session) {
     
     dat <- copy(env_data)
     
-    if (isTRUE(input$group_parents)) {
+    if (isTRUE(input$group_related)) {
       dat <- dat[parent_compound == input$active_result]
     } else {
       dat <- dat[compound_name == input$active_result]
     }
     
-    if (input$matrix != "Combined") {
+    if (input$matrix != "combined") {
       dat <- dat[matrix_group == input$matrix]
     }
     
@@ -383,13 +424,13 @@ server <- function(input, output, session) {
     
     dat <- copy(env_data)
     
-    if (isTRUE(input$group_parents)) {
+    if (isTRUE(input$group_related)) {
       dat <- dat[parent_compound == input$dose_active_result]
     } else {
       dat <- dat[compound_name == input$dose_active_result]
     }
     
-    if (input$matrix != "Combined") {
+    if (input$matrix != "combined") {
       dat <- dat[matrix_group == input$matrix]
     }
     
@@ -403,7 +444,7 @@ server <- function(input, output, session) {
     key_matches <- matched_key()
     req(nrow(key_matches) > 0)
     
-    if (isTRUE(input$group_parents)) {
+    if (isTRUE(input$group_related)) {
       keep_vals <- unique(key_matches$parent_compound)
       keep_vals <- keep_vals[!is.na(keep_vals) & nzchar(keep_vals)]
       dat <- dat[parent_compound %in% keep_vals]
@@ -413,7 +454,7 @@ server <- function(input, output, session) {
       dat <- dat[compound_name %in% keep_vals]
     }
     
-    if (input$matrix != "Combined") {
+    if (input$matrix != "combined") {
       dat <- dat[matrix_group == input$matrix]
     }
     
@@ -428,36 +469,25 @@ server <- function(input, output, session) {
     
     data.table(
       N      = nrow(dat),
-      Mean   = round(mean(dat$value, na.rm = TRUE), 3),
-      Median = round(median(dat$value, na.rm = TRUE), 3),
-      Min    = round(min(dat$value, na.rm = TRUE), 3),
-      Max    = round(max(dat$value, na.rm = TRUE), 3),
-      SD     = round(sd(dat$value, na.rm = TRUE), 3),
-      Q05    = round(quantile(dat$value, 0.05, na.rm = TRUE), 3),
-      Q95    = round(quantile(dat$value, 0.95, na.rm = TRUE), 3)
+      Mean   = round(mean(dat$value, na.rm = TRUE), 4),
+      Median = round(median(dat$value, na.rm = TRUE), 4),
+      Min    = round(min(dat$value, na.rm = TRUE), 4),
+      Max    = round(max(dat$value, na.rm = TRUE), 4),
+      SD     = round(sd(dat$value, na.rm = TRUE), 4),
+      Q05    = round(quantile(dat$value, 0.05, na.rm = TRUE), 4),
+      Q95    = round(quantile(dat$value, 0.95, na.rm = TRUE), 4)
     )
   })
   
   # Summary statistics for all matched results
   all_summary_stats <- reactive({
-    dat <- all_filtered_data()
-    req(nrow(dat) > 0)
-    
-    group_var <- if (isTRUE(input$group_parents)) "parent_compound" else "compound_name"
-    
-    dat[, .(
-      compound_name = paste(sort(unique(compound_name)), collapse = "; "),
-      compound_cas = paste(sort(unique(compound_cas)), collapse = "; "),
-      parent_compound = paste(sort(unique(parent_compound)), collapse = "; "),
-      N = .N,
-      Mean = round(mean(value, na.rm = TRUE), 3),
-      Median = round(median(value, na.rm = TRUE), 3),
-      Min = round(min(value, na.rm = TRUE), 3),
-      Max = round(max(value, na.rm = TRUE), 3),
-      SD = round(sd(value, na.rm = TRUE), 3),
-      Q05 = round(quantile(value, 0.05, na.rm = TRUE), 3),
-      Q95 = round(quantile(value, 0.95, na.rm = TRUE), 3)
-    ), by = group_var]
+    key_matches <- matched_key()
+    req(nrow(key_matches) > 0)
+    DrugPollutR::occurrence_summary(
+      name = key_matches$compound_name,
+      matrix = input$matrix,
+      group_related = isTRUE(input$group_related)
+    )
   })
   
   output$summary_table <- renderDT({
@@ -561,7 +591,7 @@ server <- function(input, output, session) {
       )
     }
     
-    status <- dose_input_status(dat, input$max_doses, input$spacing)
+    status <- dose_input_status(dat, input$max_doses, input$spacing, as.numeric(input$center_dose))
     
     if (length(status$messages) == 0) {
       return(
@@ -578,21 +608,33 @@ server <- function(input, output, session) {
     )
   })
   
-  # Dose selection
+  dose_settings <- reactive({
+    list(
+      compound = input$dose_active_result,
+      matrix = input$matrix,
+      group_related = isTRUE(input$group_related),
+      central_tendency = input$central,
+      max_doses = input$max_doses,
+      min_spacing = input$spacing,
+      center_dose = as.numeric(input$center_dose)
+    )
+  })
+
+  # Save the settings with each generated series so exports cannot use stale results.
   dose_results <- eventReactive(input$run_doses, {
     dat <- dose_filtered_data()
-    status <- dose_input_status(dat, input$max_doses, input$spacing)
+    settings <- dose_settings()
+    status <- dose_input_status(dat, input$max_doses, input$spacing, settings$center_dose)
     
     if (status$level == "danger") {
       return(list(
         ok = FALSE,
         message = paste(status$messages, collapse = " "),
         result = NULL,
-        warnings = character()
+        warnings = character(),
+        settings = settings
       ))
     }
-    
-    loq_val <- max(0.1, min(dat$value, na.rm = TRUE) * 0.01)
     
     warnings <- character()
     
@@ -604,10 +646,12 @@ server <- function(input, output, session) {
           central_tendency = input$central,
           min_spacing      = input$spacing,
           max_doses        = input$max_doses,
-          LOQ              = loq_val
+          center_dose      = settings$center_dose
         ),
         warning = function(w) {
-          warnings <<- c(warnings, conditionMessage(w))
+          if (!conditionMessage(w) %in% status$messages) {
+            warnings <<- c(warnings, conditionMessage(w))
+          }
           invokeRestart("muffleWarning")
         }
       ),
@@ -619,40 +663,107 @@ server <- function(input, output, session) {
         ok = FALSE,
         message = conditionMessage(res),
         result = NULL,
-        warnings = warnings
+        warnings = warnings,
+        settings = settings
       ))
     }
-    
-    if (length(res) == 1 && is.na(res)) {
-      return(list(
-        ok = FALSE,
-        message = paste(c(warnings, "Dose selection did not return a dose table."), collapse = " "),
-        result = NULL,
-        warnings = warnings
-      ))
-    }
-    
-    res$doses$value <- round(res$doses$value, 3)
     
     list(
       ok = TRUE,
       message = NULL,
       result = res,
-      warnings = warnings
+      warnings = warnings,
+      settings = settings,
+      n_observations = nrow(dat),
+      observed_min = min(dat$value),
+      observed_max = max(dat$value)
     )
   })
-  
-  output$dose_table <- renderDT({
+
+  current_dose_results <- reactive({
     res <- dose_results()
     req(res)
+    validate(need(
+      identical(res$settings, dose_settings()),
+      "Settings changed. Select Generate doses to update the results."
+    ))
     validate(need(isTRUE(res$ok), res$message))
-    datatable(res$result$doses, rownames = FALSE)
+    res
   })
-  
-  output$dose_plot <- renderPlot({
+
+  output$dose_result_note <- renderUI({
     res <- dose_results()
     req(res)
-    validate(need(isTRUE(res$ok), res$message))
+    if (!identical(res$settings, dose_settings())) {
+      return(div(class = "alert alert-info", "Settings changed. Select Generate doses to update the results."))
+    }
+    if (!isTRUE(res$ok)) {
+      return(div(class = "alert alert-danger", res$message))
+    }
+    stats <- res$result$summary
+    outside <- sum(res$result$doses$relative_observed %in% c("below", "above"))
+    center_value <- res$result$doses$value[res$settings$center_dose]
+    div(
+      class = paste("alert", if (outside > 0) "alert-warning" else "alert-success"),
+      tags$p(paste0(
+        res$settings$compound, " | ", res$settings$matrix, " | ",
+        res$n_observations, " positive observations. Observed range: ",
+        format(res$observed_min, digits = 6), " to ", format(res$observed_max, digits = 6), " µg/L."
+      )),
+      tags$p(paste0(
+        "D", res$settings$center_dose, " equals the ", res$settings$central_tendency,
+        " (", format(center_value, digits = 6), " µg/L). The series spans ",
+        round(stats$percent_distribution_covered, 1), "% of the retained observations."
+      )),
+      if (outside > 0) {
+        tags$strong(paste0(
+          outside,
+          if (outside == 1) " dose falls" else " doses fall",
+          " outside the observed range and ",
+          if (outside == 1) "is" else "are",
+          " flagged below and in the download."
+        ))
+      } else {
+        "All candidate doses are within the observed range."
+      }
+    )
+  })
+
+  output$dose_table <- renderDT({
+    res <- current_dose_results()
+    display <- res$result$doses
+    names(display) <- c("Dose", "Concentration (µg/L)", "Relative to observed")
+    table <- datatable(display, options = list(dom = "t"), rownames = FALSE)
+    table <- formatSignif(table, columns = 2, digits = 6)
+    formatStyle(
+      table,
+      "Relative to observed",
+      target = "row",
+      backgroundColor = styleEqual(
+        c("below", "within", "center", "above"),
+        c("#fff3cd", "white", "#dbeafe", "#fff3cd")
+      )
+    )
+  })
+
+  output$dose_summary_table <- renderDT({
+    stats <- current_dose_results()$result$summary
+    display <- data.frame(
+      Measure = c(
+        "Distribution covered (%)",
+        "Observations within dose range",
+        "Observations above dose range",
+        "Observations below dose range",
+        "Lowest dose minus observed minimum (µg/L)",
+        "Highest dose minus observed maximum (µg/L)"
+      ),
+      Value = vapply(stats, function(x) format(x, digits = 6, trim = TRUE), character(1))
+    )
+    datatable(display, options = list(dom = "t", ordering = FALSE), rownames = FALSE)
+  })
+
+  output$dose_plot <- renderPlot({
+    res <- current_dose_results()
     print(res$result$plot)
   })
   
@@ -695,20 +806,49 @@ server <- function(input, output, session) {
     filename = function() {
       paste0(
         "dose_table_",
-        safe_name(input$dose_active_result),
+        safe_name(current_dose_results()$settings$compound),
         "_",
         Sys.Date(),
         ".csv"
       )
     },
     content = function(file) {
-      res <- dose_results()
-      req(res)
-      validate(need(isTRUE(res$ok), res$message))
-      write_export_with_citation(as.data.table(res$result$doses), file)
+      res <- current_dose_results()
+      stats <- res$result$summary
+      dat <- as.data.table(res$result$doses)
+      dat[, `:=`(
+        selected_result = res$settings$compound,
+        matrix = res$settings$matrix,
+        group_related = res$settings$group_related,
+        central_tendency = res$settings$central_tendency,
+        center_dose = res$settings$center_dose,
+        center_value = value[relative_observed == "center"],
+        number_of_doses = res$settings$max_doses,
+        spacing_factor = res$settings$min_spacing,
+        observed_min = res$observed_min,
+        observed_max = res$observed_max,
+        n_observations = res$n_observations,
+        percent_distribution_covered = stats$percent_distribution_covered,
+        observations_within_range = stats$observations_within_range,
+        observations_above_range = stats$observations_above_range,
+        observations_below_range = stats$observations_below_range,
+        lowest_difference = stats$lowest_difference,
+        highest_difference = stats$highest_difference,
+        unit = "µg/L"
+      )]
+      write_export_with_citation(dat, file)
     }
   )
   
+  output$download_dose_summary <- downloadHandler(
+    filename = function() {
+      paste0("dose_summary_", safe_name(current_dose_results()$settings$compound), "_", Sys.Date(), ".csv")
+    },
+    content = function(file) {
+      write_export_with_citation(current_dose_results()$result$summary, file)
+    }
+  )
+
   # Downloads - all matched results
   output$download_all_summary <- downloadHandler(
     filename = function() {
