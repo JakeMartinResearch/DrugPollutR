@@ -1,13 +1,15 @@
-\name{select_doses}
-\alias{select_doses}
-\title{Select candidate ecotoxicology doses from occurrence data}
+\name{dose_select_from_data}
+\alias{dose_select_from_data}
+\title{Select candidate ecotoxicology doses from your own concentration data}
 \usage{
-select_doses(data, variable, central_tendency = "median",
+dose_select_from_data(data, variable, central_tendency = "median",
   spacing_factor = 3.2, n_doses = 5, center_dose = 1)
 }
 \arguments{
-\item{data}{A data frame containing concentration values.}
-\item{variable}{Name of the numeric concentration column.}
+\item{data}{A data frame, tibble or data.table containing individual concentration
+observations. The package's database structure is not required.}
+\item{variable}{Name of the numeric concentration column, supplied as a quoted
+string. The column can have any name. Other columns are not used.}
 \item{central_tendency}{One of \code{"median"}, \code{"mean"}, or \code{"mode"}.
 The mode is estimated from a kernel density over the observed range.}
 \item{spacing_factor}{Finite multiplicative spacing factor greater than one.}
@@ -21,6 +23,12 @@ Generates a fixed geometric dose series from positive concentration values,
 with the selected central tendency at the requested dose position.
 }
 \details{
+All retained rows in the selected column contribute to one dose series. Filter
+the table first when it contains multiple compounds, matrices or other groups
+that should be analysed separately. This function does not use the database-search
+arguments \code{name}, \code{CAS}, \code{CID}, \code{matrix} or \code{group_related}.
+The dose-design arguments and defaults are the same as in \code{\link{dose_select}}.
+
 Only positive, finite concentration values are used. At least three observations
 and two distinct values are required. With 3--10 retained observations, a warning
 is issued that dose selection may be unstable; the candidate series is still
@@ -52,4 +60,20 @@ minimum or maximum. Counts include endpoints within numerical tolerance and
 sum to the number of retained observations. Summary calculations retain full
 precision. The plot compares the requested series with the observed distribution.
 Concentrations and boundary differences retain the input units.
+}
+\seealso{\code{\link{dose_select}} for dose selection from the bundled database.}
+\examples{
+my_data <- data.frame(
+  concentration_ug_l = c(
+    0.002, 0.004, 0.006, 0.008, 0.01, 0.02,
+    0.04, 0.06, 0.08, 0.1, 0.2, 0.4
+  )
+)
+result <- dose_select_from_data(
+  data = my_data,
+  variable = "concentration_ug_l",
+  center_dose = 3
+)
+result$doses
+result$summary
 }

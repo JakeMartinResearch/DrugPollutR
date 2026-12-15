@@ -101,12 +101,12 @@ compound_key <- function(name = NULL,
   )
 }
 
-occurrence_data <- function(name = NULL,
-                            CAS = NULL,
-                            CID = NULL,
-                            matrix = c("combined", "surfacewater", "effluent"),
-                            group_related = TRUE,
-                            positive_only = TRUE) {
+chemical_explore <- function(name = NULL,
+                             CAS = NULL,
+                             CID = NULL,
+                             matrix = c("combined", "surfacewater", "effluent"),
+                             group_related = TRUE,
+                             positive_only = TRUE) {
   matrix <- match.arg(matrix)
 
   dat <- read_occurrence_data(positive_only = positive_only)
@@ -142,13 +142,13 @@ occurrence_data <- function(name = NULL,
   dat
 }
 
-occurrence_summary <- function(name = NULL,
-                               CAS = NULL,
-                               CID = NULL,
-                               matrix = c("combined", "surfacewater", "effluent"),
-                               group_related = TRUE,
-                               positive_only = TRUE) {
-  dat <- occurrence_data(
+chemical_explore_summary <- function(name = NULL,
+                                     CAS = NULL,
+                                     CID = NULL,
+                                     matrix = c("combined", "surfacewater", "effluent"),
+                                     group_related = TRUE,
+                                     positive_only = TRUE) {
+  dat <- chemical_explore(
     name = name,
     CAS = CAS,
     CID = CID,
@@ -194,16 +194,16 @@ occurrence_summary <- function(name = NULL,
   summary_dt[]
 }
 
-occurrence_doses <- function(name = NULL,
-                             CAS = NULL,
-                             CID = NULL,
-                             matrix = c("combined", "surfacewater", "effluent"),
-                             group_related = TRUE,
-                             central_tendency = "median",
-                             spacing_factor = 3.2,
-                             n_doses = 5,
-                             center_dose = 1) {
-  dat <- occurrence_data(
+dose_select <- function(name = NULL,
+                        CAS = NULL,
+                        CID = NULL,
+                        matrix = c("combined", "surfacewater", "effluent"),
+                        group_related = TRUE,
+                        central_tendency = "median",
+                        spacing_factor = 3.2,
+                        n_doses = 5,
+                        center_dose = 1) {
+  dat <- chemical_explore(
     name = name,
     CAS = CAS,
     CID = CID,
@@ -216,12 +216,34 @@ occurrence_doses <- function(name = NULL,
     stop("No matching positive occurrence records found.", call. = FALSE)
   }
 
-  select_doses(
-    data = dat,
-    variable = "value",
-    central_tendency = central_tendency,
-    spacing_factor = spacing_factor,
-    n_doses = n_doses,
-    center_dose = center_dose
+  group_var <- if (isTRUE(group_related)) {
+    "parent_compound"
+  } else {
+    "compound_name"
+  }
+
+  group_vals <- unique(dat[[group_var]])
+  results <- lapply(group_vals, function(group_val) {
+    group_dat <- dat[dat[[group_var]] == group_val, , drop = FALSE]
+
+    dose_select_from_data(
+      data = group_dat,
+      variable = "value",
+      central_tendency = central_tendency,
+      spacing_factor = spacing_factor,
+      n_doses = n_doses,
+      center_dose = center_dose
+    )
+  })
+  names(results) <- group_vals
+
+  if (length(results) == 1) {
+    return(results[[1]])
+  }
+
+  list(
+    doses = lapply(results, `[[`, "doses"),
+    summary = lapply(results, `[[`, "summary"),
+    plot = lapply(results, `[[`, "plot")
   )
 }

@@ -483,7 +483,7 @@ server <- function(input, output, session) {
   all_summary_stats <- reactive({
     key_matches <- matched_key()
     req(nrow(key_matches) > 0)
-    DrugPollutR::occurrence_summary(
+    DrugPollutR::chemical_explore_summary(
       name = key_matches$compound_name,
       matrix = input$matrix,
       group_related = isTRUE(input$group_related)
@@ -640,7 +640,7 @@ server <- function(input, output, session) {
     
     res <- tryCatch(
       withCallingHandlers(
-        DrugPollutR::select_doses(
+        DrugPollutR::dose_select_from_data(
           data             = dat,
           variable         = "value",
           central_tendency = input$central,

@@ -1,8 +1,8 @@
-\name{occurrence_data}
-\alias{occurrence_data}
+\name{chemical_explore}
+\alias{chemical_explore}
 \title{Return bundled DrugPollutR occurrence records}
 \usage{
-occurrence_data(name = NULL, CAS = NULL, CID = NULL,
+chemical_explore(name = NULL, CAS = NULL, CID = NULL,
   matrix = c("combined", "surfacewater", "effluent"),
   group_related = TRUE, positive_only = TRUE)
 }

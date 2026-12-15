@@ -1,9 +1,9 @@
-select_doses <- function(data,
-                         variable,
-                         central_tendency = "median",
-                         spacing_factor = 3.2,
-                         n_doses = 5,
-                         center_dose = 1) {
+dose_select_from_data <- function(data,
+                                  variable,
+                                  central_tendency = "median",
+                                  spacing_factor = 3.2,
+                                  n_doses = 5,
+                                  center_dose = 1) {
   values <- data[[variable]]
   values <- values[is.finite(values) & values > 0]
 

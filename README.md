@@ -30,31 +30,31 @@ The same data and dose-selection tools can be used directly in R. Search by comp
 library(DrugPollutR)
 
 # Search by compound name
-fluoxetine <- occurrence_data(
+fluoxetine <- chemical_explore(
   name = "fluoxetine",
   matrix = "surfacewater"
 )
 
 # Search by CAS registry number
-fluoxetine_by_cas <- occurrence_data(
+fluoxetine_by_cas <- chemical_explore(
   CAS = "54910-89-3",
   matrix = "surfacewater"
 )
 
 # Search by PubChem compound identifier (CID)
-fluoxetine_by_cid <- occurrence_data(
+fluoxetine_by_cid <- chemical_explore(
   CID = "3386",
   matrix = "surfacewater"
 )
 
 ```
 
-The `name`, `CAS` and `CID` arguments also work with `compound_key()`, `occurrence_summary()` and `occurrence_doses()`. Use one identifier argument per search; supplying several requires all filters to match.
+The `name`, `CAS` and `CID` arguments also work with `compound_key()`, `chemical_explore_summary()` and `dose_select()`. Use one identifier argument per search; supplying several requires all filters to match.
 
 ```r
-occurrence_summary(name = "fluoxetine", matrix = "surfacewater")
+chemical_explore_summary(name = "fluoxetine", matrix = "surfacewater")
 
-result <- occurrence_doses(
+result <- dose_select(
   name = "fluoxetine",
   matrix = "surfacewater",
   central_tendency = "median",
@@ -81,14 +81,42 @@ ggplot2::ggsave(
 | --- | --- |
 | `run_app()` | Launch the Shiny app. |
 | `compound_key()` | Look up compound names and identifiers. |
-| `occurrence_data()` | Return all bundled records or filter by compound and matrix. |
-| `occurrence_summary()` | Summarise occurrence concentrations. |
-| `occurrence_doses()` | Generate a candidate series from bundled occurrence data. |
-| `select_doses(data, variable)` | Generate a candidate series from your own concentration data. |
+| `chemical_explore()` | Return all bundled records or filter by compound and matrix. |
+| `chemical_explore_summary()` | Summarise occurrence concentrations. |
+| `dose_select()` | Generate a candidate series from bundled occurrence data. |
+| `dose_select_from_data(data, variable)` | Generate a candidate series from your own concentration data. |
+
+For multiple compounds, `dose_select()` calculates a separate dose series
+for each compound group. Access the saved tables and plots by compound name:
+
+```r
+dose_selection <- dose_select(
+  name = c("fluoxetine", "sertraline"),
+  group_related = TRUE,
+  matrix = "combined",
+  central_tendency = "median",
+  n_doses = 5,
+  spacing_factor = 3.2,
+  center_dose = 3
+)
+
+dose_selection$doses$fluoxetine
+dose_selection$doses$sertraline
+dose_selection$summary$fluoxetine
+dose_selection$plot$fluoxetine
+```
+
+Each of `$doses`, `$summary`, and `$plot` is a named list when multiple compound
+groups are returned. Names are mapped parent-compound names with
+`group_related = TRUE`, or recorded compound names with `group_related = FALSE`,
+including searches by CAS or CID. For names containing spaces or punctuation,
+use `dose_selection$doses[["compound name"]]`. Searches that resolve to one
+compound group keep the single-compound format shown above. Each group must meet
+the minimum data requirements below.
 
 The matrix options are `matrix = "surfacewater"`, `matrix = "effluent"`, and `matrix = "combined"` (the default), which includes both matrices.
 
-Searches match exact compound names or identifiers. `group_related = TRUE` (the default) pools records using the supplied parent-compound mapping; this includes salts, synonyms, esters and some conjugates and transformation products. Set `group_related = FALSE` to keep the recorded compound forms separate. Users should assess whether pooling is appropriate for their purpose. Bundled concentrations are expressed in µg/L. `occurrence_summary()` returns uniquely named columns and rounds concentration statistics to four decimal places (0.0001 µg/L).
+Searches match exact compound names or identifiers. `group_related = TRUE` (the default) pools records using the supplied parent-compound mapping; this includes salts, synonyms, esters and some conjugates and transformation products. Set `group_related = FALSE` to keep the recorded compound forms separate. Users should assess whether pooling is appropriate for their purpose. Bundled concentrations are expressed in µg/L. `chemical_explore_summary()` returns uniquely named columns and rounds concentration statistics to four decimal places (0.0001 µg/L).
 
 Summaries and dose selection use positive detections. Dose selection requires at least three positive, finite values and two distinct values. With 3–10 retained observations, both the app and R functions warn that dose selection may be unstable; the candidate series is still returned. These checks do not establish that a sparse dataset represents environmental exposure. The requested number of concentrations and spacing factor define a fixed geometric series. `center_dose` selects the position of the mean, median or estimated mode: D1 is the lowest concentration and the final dose is the highest. The default is `center_dose = 1`, placing the selected statistic at D1. There is no automatic lower concentration cutoff; the former `LOQ` argument has been removed.
 
@@ -110,6 +138,70 @@ The three counts sum to the number of retained observations. Dose and coverage c
 The public arguments are now `name` and `group_related`, replacing `Name` and `group_parents`. The dose-table fields and dose-summary fields above replace the previous output columns.
 
 The app's downloadable CSV retains the underlying numerical precision. Researchers should choose concentrations appropriate to their experimental aims, including higher exposures or positive controls where justified.
+
+### Select doses from your own concentration data
+
+`dose_select()` searches the bundled occurrence database. Use
+`dose_select_from_data()` to apply the same dose-selection method to a table you
+supply, such as measurements imported from a CSV file.
+
+Your table does **not** need the package's database structure. It can be a data
+frame, tibble or data.table with a numeric concentration column of any name.
+Supply the table as `data` and the column name as a quoted string in `variable`.
+Compound names, CAS numbers and other metadata columns are optional and are not
+used by this function. Supply individual concentration observations rather than
+precalculated summary statistics.
+
+For example, this table contains concentrations in µg/L:
+
+```r
+my_data <- data.frame(
+  concentration_ug_l = c(
+    0.002, 0.004, 0.006, 0.008, 0.01, 0.02,
+    0.04, 0.06, 0.08, 0.1, 0.2, 0.4
+  )
+)
+
+my_dose_selection <- dose_select_from_data(
+  data = my_data,
+  variable = "concentration_ug_l",
+  central_tendency = "median",
+  n_doses = 5,
+  spacing_factor = 3.2,
+  center_dose = 3
+)
+
+my_dose_selection$doses
+my_dose_selection$summary
+```
+
+Both dose-selection functions use these design arguments and defaults:
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `central_tendency` | `"median"` | Statistic used to anchor the series: `"median"`, `"mean"`, or a kernel-density estimate of the `"mode"`. |
+| `n_doses` | `5` | Number of doses; an integer of at least three. |
+| `spacing_factor` | `3.2` | Multiplicative factor between adjacent doses; must be finite and greater than one. |
+| `center_dose` | `1` | Position of the selected statistic, from the lowest dose (`1`) to the highest (`n_doses`). The example uses `3`. |
+
+`dose_select_from_data()` reads the selected column, removes missing,
+non-finite, zero and negative values, and calculates the selected statistic from
+the retained observations. At least three observations and two distinct values
+are required; 3–10 observations produce a sparse-data warning. For dose position
+`i`, the concentration is `center * spacing_factor^(i - center_dose)`, where
+`center` is the selected statistic. All requested doses are retained, including
+those outside the observed range.
+
+The result contains the same `$doses`, `$summary` and `$plot` components as a
+single-compound `dose_select()` call. Concentrations and boundary differences
+retain the input units: values supplied in ng/L produce doses in ng/L, with no
+automatic unit conversion. Keep all input concentrations in the same units.
+
+This function uses all retained rows together to generate one series. It does
+not accept the database-search arguments `name`, `CAS`, `CID`, `matrix` or
+`group_related`, and does not automatically separate compounds or matrices.
+Filter your table to the intended compound and exposure context before calling
+it, or call it separately for each group.
 
 ## Data provenance
 
