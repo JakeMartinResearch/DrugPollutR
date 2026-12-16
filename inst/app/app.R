@@ -265,7 +265,7 @@ ui <- navbarPage(
           choices = stats::setNames(1:5, paste0("D", 1:5)),
           selected = 1
         ),
-        helpText("D1 is the lowest dose. The selected dose equals the observed mean, median, or estimated mode."),
+        helpText("The selected dose will be equal to the observed mean, median, or mode"),
         helpText("Doses outside the observed range are retained and flagged in the results and download."),
         hr(),
         
@@ -711,9 +711,9 @@ server <- function(input, output, session) {
         format(res$observed_min, digits = 6), " to ", format(res$observed_max, digits = 6), " µg/L."
       )),
       tags$p(paste0(
-        "D", res$settings$center_dose, " equals the ", res$settings$central_tendency,
+        "D", res$settings$center_dose, " was set as ", res$settings$central_tendency,
         " (", format(center_value, digits = 6), " µg/L). The series spans ",
-        round(stats$percent_distribution_covered, 1), "% of the retained observations."
+        round(stats$percent_distribution_covered, 1), "% of the environmental occurrence observations."
       )),
       if (outside > 0) {
         tags$strong(paste0(
