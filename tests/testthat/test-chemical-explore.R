@@ -67,20 +67,24 @@ test_that("multiple compounds return separate named doses, summaries and plots",
     center_dose = 3
   )
 
-  expect_named(res, c("doses", "summary", "plot"))
-  for (component in names(res)) {
-    expect_setequal(names(res[[component]]), compounds)
+  expect_named(res, c("doses", "summary", "plot", "access_names"))
+  for (component in c("doses", "summary", "plot")) {
+    expect_setequal(names(res[[component]]), paste0("compound_", compounds))
   }
 
   for (compound in compounds) {
+    access_name <- paste0("compound_", compound)
     dat <- chemical_explore(name = compound)
     single <- dose_select(name = compound, center_dose = 3)
-    expect_equal(res$doses[[compound]]$value, stats::median(dat$value) * 3.2^(-2:2))
-    expect_equal(res$doses[[compound]], single$doses)
-    expect_equal(res$summary[[compound]], single$summary)
-    expect_equal(sum(res$summary[[compound]][2:4]), nrow(dat))
-    expect_s3_class(res$plot[[compound]], "patchwork")
-    expect_equal(res$plot[[compound]]$data, single$plot$data)
+    expect_equal(res$doses[[access_name]]$value, stats::median(dat$value) * 3.2^(-2:2))
+    expect_equal(res$doses[[access_name]], single$doses)
+    expect_equal(res$summary[[access_name]], single$summary)
+    expect_equal(sum(res$summary[[access_name]][2:4]), nrow(dat))
+    expect_named(res$plot[[access_name]], c("raw", "log"))
+    for (axis in c("raw", "log")) {
+      expect_s3_class(res$plot[[access_name]][[axis]], "ggplot")
+      expect_equal(res$plot[[access_name]][[axis]]$data, single$plot[[axis]]$data)
+    }
   }
 })
 
@@ -92,7 +96,7 @@ test_that("multi-compound CAS and CID searches use compound names for outputs", 
   by_cid <- dose_select(CID = unique(key$compound_cid), matrix = "effluent", center_dose = 2)
 
   for (res in list(by_cas, by_cid)) {
-    expect_setequal(names(res$doses), compounds)
+    expect_setequal(names(res$doses), paste0("compound_", compounds))
     expect_equal(res$doses, by_name$doses)
     expect_equal(res$summary, by_name$summary)
   }
@@ -102,7 +106,7 @@ test_that("related forms share a series only when grouping is requested", {
   forms <- c("fluoxetine", "fluoxetine hydrochloride")
   grouped <- dose_select(name = forms)
   single <- dose_select(name = "fluoxetine")
-  expect_named(grouped, c("doses", "summary", "plot"))
+  expect_named(grouped, c("doses", "summary", "plot", "access_names"))
   expect_s3_class(grouped$doses, "data.frame")
   expect_equal(grouped$doses, single$doses)
   expect_equal(grouped$summary, single$summary)
@@ -119,11 +123,13 @@ test_that("related forms share a series only when grouping is requested", {
     ),
     "Only 3 positive concentration values"
   )
-  expect_setequal(names(separate$doses), forms)
+  expected_access <- c("fluoxetine" = "compound_fluoxetine", "fluoxetine hydrochloride" = "compound_fluoxetine_hydrochloride")
+  expect_setequal(names(separate$doses), unname(expected_access))
   for (compound in forms) {
     dat <- chemical_explore(name = compound, group_related = FALSE, matrix = "surfacewater")
-    expect_equal(separate$doses[[compound]]$value, mean(dat$value) * c(0.5, 1, 2))
-    expect_equal(sum(separate$summary[[compound]][2:4]), nrow(dat))
+    access_name <- expected_access[[compound]]
+    expect_equal(separate$doses[[access_name]]$value, mean(dat$value) * c(0.5, 1, 2))
+    expect_equal(sum(separate$summary[[access_name]][2:4]), nrow(dat))
   }
 })
 
@@ -168,7 +174,8 @@ test_that("multi-compound searches enforce data requirements within each group",
     res <- dose_select(name = c("fluoxetine", sparse), group_related = FALSE),
     paste0("Only ", counts[[sparse]], " positive concentration values")
   )
-  expect_equal(nrow(res$doses[[sparse]]), 5)
+  access_name <- res$access_names$access_name[res$access_names$compound_name == sparse]
+  expect_equal(nrow(res$doses[[access_name]]), 5)
   expect_error(
     dose_select(name = c("fluoxetine", insufficient), group_related = FALSE),
     "Not enough data points"

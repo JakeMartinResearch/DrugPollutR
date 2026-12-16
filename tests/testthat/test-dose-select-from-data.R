@@ -16,6 +16,21 @@ test_that("D1 is the default anchor and outputs have the requested schema", {
   expect_equal(even$doses$relative_observed[1], "center")
 })
 
+test_that("raw and log plots are independently available with the correct axes", {
+  dat <- data.frame(value = rep(c(1, 2, 4, 8, 16), 3))
+  res <- dose_select_from_data(dat, "value", spacing_factor = 2, center_dose = 3)
+
+  expect_named(res$plot, c("raw", "log"))
+  expect_s3_class(res$plot$raw, "ggplot")
+  expect_s3_class(res$plot$log, "ggplot")
+  raw_build <- ggplot2::ggplot_build(res$plot$raw)
+  log_build <- ggplot2::ggplot_build(res$plot$log)
+  expect_equal(raw_build$data[[1]]$x, res$plot$raw$data$x)
+  expect_equal(log_build$data[[1]]$x, log10(res$plot$log$data$x))
+  expect_match(res$plot$raw$labels$caption, "at D3", fixed = TRUE)
+  expect_equal(res$plot$raw$labels$caption, res$plot$log$labels$caption)
+})
+
 test_that("the selected statistic can occupy the middle or last dose", {
   dat <- data.frame(value = rep(c(1, 2, 4, 8, 16), 3))
   middle <- dose_select_from_data(dat, "value", spacing_factor = 2, center_dose = 3)

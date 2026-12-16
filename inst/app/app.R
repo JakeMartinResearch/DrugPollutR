@@ -289,7 +289,14 @@ ui <- navbarPage(
         helpText("Observation counts compare the observed concentrations with the selected dose range. Boundary differences are dose minus observed concentration, in micrograms per litre."),
         downloadButton("download_dose_summary", "Download dose summary"),
         br(), br(),
-        plotOutput("dose_plot", height = "600px")
+        plotOutput("dose_plot", height = "600px"),
+        div(
+          class = "d-flex gap-2 flex-wrap",
+          downloadButton("download_dose_plot_raw_pdf", "Raw-axis plot (PDF)"),
+          downloadButton("download_dose_plot_raw_png", "Raw-axis plot (PNG)"),
+          downloadButton("download_dose_plot_log_pdf", "Log-axis plot (PDF)"),
+          downloadButton("download_dose_plot_log_png", "Log-axis plot (PNG)")
+        )
       )
     )
   )
@@ -486,7 +493,8 @@ server <- function(input, output, session) {
     DrugPollutR::chemical_explore_summary(
       name = key_matches$compound_name,
       matrix = input$matrix,
-      group_related = isTRUE(input$group_related)
+      group_related = isTRUE(input$group_related),
+      show_access_names = FALSE
     )
   })
   
@@ -764,7 +772,7 @@ server <- function(input, output, session) {
 
   output$dose_plot <- renderPlot({
     res <- current_dose_results()
-    print(res$result$plot)
+    print(patchwork::wrap_plots(res$result$plot$raw, res$result$plot$log))
   })
   
   # Downloads - current selected result
@@ -848,6 +856,37 @@ server <- function(input, output, session) {
       write_export_with_citation(current_dose_results()$result$summary, file)
     }
   )
+
+  dose_plot_download <- function(axis, file_type) {
+    downloadHandler(
+      filename = function() {
+        settings <- current_dose_results()$settings
+        paste0(
+          "dose_plot_", safe_name(settings$compound), "_",
+          safe_name(settings$matrix), "_", axis, "_", Sys.Date(), ".", file_type
+        )
+      },
+      content = function(file) {
+        res <- current_dose_results()
+        ggplot2::ggsave(
+          filename = file,
+          plot = res$result$plot[[axis]],
+          device = file_type,
+          width = 210,
+          height = 148,
+          units = "mm",
+          dpi = 300,
+          bg = "white"
+        )
+      },
+      contentType = if (file_type == "pdf") "application/pdf" else "image/png"
+    )
+  }
+
+  output$download_dose_plot_raw_pdf <- dose_plot_download("raw", "pdf")
+  output$download_dose_plot_raw_png <- dose_plot_download("raw", "png")
+  output$download_dose_plot_log_pdf <- dose_plot_download("log", "pdf")
+  output$download_dose_plot_log_png <- dose_plot_download("log", "png")
 
   # Downloads - all matched results
   output$download_all_summary <- downloadHandler(

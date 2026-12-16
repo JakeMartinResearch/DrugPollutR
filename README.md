@@ -20,7 +20,7 @@ DrugPollutR::run_app()
 ```
 
 - **ChemicalExploreR:** search by compound name, CAS number or PubChem CID; filter by matrix; inspect plots and download occurrence records and summaries.
-- **DoseSelectR:** choose a central tendency, number of concentrations, spacing factor and the dose position occupied by the selected statistic. Generate and download the candidates, with any concentrations outside the observed range clearly flagged.
+- **DoseSelectR:** choose a central tendency, number of concentrations, spacing factor and the dose position occupied by the selected statistic. Generate and download the candidates, with any concentrations outside the observed range clearly flagged. Download the raw-axis and log-axis plots separately as PDF or PNG.
 
 ## Use the functions
 
@@ -65,17 +65,34 @@ result <- dose_select(
 
 result$doses
 result$summary
-result$plot
+result$plot$raw
+result$plot$log
 
-# Save the existing dose-selection plot in the current working directory
+# Save each dose-selection plot in the current working directory
 ggplot2::ggsave(
-  filename = file.path(getwd(), "dose-selection-plot.pdf"),
-  plot = result$plot,
+  filename = file.path(getwd(), "dose-selection-raw.pdf"),
+  plot = result$plot$raw,
   width = 210,
-  height = 297 / 3,
+  height = 148,
+  units = "mm"
+)
+
+ggplot2::ggsave(
+  filename = file.path(getwd(), "dose-selection-log.pdf"),
+  plot = result$plot$log,
+  width = 210,
+  height = 148,
   units = "mm"
 )
 ```
+
+Both plots are generated automatically. `result$plot` is a named list: use
+`result$plot$raw` for the linear concentration axis or `result$plot$log` for the
+log10 concentration axis. Each is an independent ggplot object that can be
+printed, customised or saved. To save a PNG, use a `.png` filename and add
+`dpi = 300` to `ggsave()`. The app's four figure-download buttons save separate
+PDF or 300-dpi PNG files at 210 × 148 mm; filenames identify the compound,
+matrix, axis and date.
 
 | Function | Purpose |
 | --- | --- |
@@ -100,19 +117,70 @@ dose_selection <- dose_select(
   center_dose = 3
 )
 
-dose_selection$doses$fluoxetine
-dose_selection$doses$sertraline
-dose_selection$summary$fluoxetine
-dose_selection$plot$fluoxetine
+dose_selection$doses$compound_fluoxetine
+dose_selection$doses$compound_sertraline
+dose_selection$summary$compound_fluoxetine
+dose_selection$plot$compound_fluoxetine$raw
+dose_selection$plot$compound_fluoxetine$log
+dose_selection$access_names
 ```
 
 Each of `$doses`, `$summary`, and `$plot` is a named list when multiple compound
-groups are returned. Names are mapped parent-compound names with
+groups are returned. Keys are safe access names derived from mapped parents with
 `group_related = TRUE`, or recorded compound names with `group_related = FALSE`,
-including searches by CAS or CID. For names containing spaces or punctuation,
-use `dose_selection$doses[["compound name"]]`. Searches that resolve to one
-compound group keep the single-compound format shown above. Each group must meet
-the minimum data requirements below.
+including CAS/CID searches. The original-name to access-name mapping is returned
+in `dose_selection$access_names`. Searches that resolve to one compound group
+keep the single-compound format shown above. Each group must meet the minimum
+data requirements below. Each compound's `$plot` entry contains its own `$raw`
+and `$log` plots, for example `dose_selection$plot$compound_sertraline$log`.
+
+### Compound access names
+
+`chemical_explore()`, `chemical_explore_summary()` and `dose_select()` report the
+original chemical names, their access names, and example access expressions
+after each successful call. Replace `result` in the console examples with the
+name of your saved object. For searches returning many compounds, the message
+shows the first ten and explains how to retrieve the full mapping. Add
+`show_access_names = FALSE` to hide the message.
+
+All compound access names start with `compound_` and contain lowercase ASCII
+letters, digits and underscores. Spaces, punctuation and other characters are
+replaced with underscores. Names
+that would produce the same key receive unique suffixes. Keys are generated
+using the complete bundled name list, so they remain consistent across search
+subsets and search order within that data snapshot. Original compound names and
+identifiers are retained, and searches still use the original names or CAS/CID
+identifiers.
+
+When only one compound group is returned, omit the compound key from the access
+path: use `result$doses`, `result$summary`, `result$plot$raw` and `result$plot$log`.
+The mapping table still identifies the selected compound. Multiple search terms
+that resolve to one parent group also use these direct paths.
+
+```r
+special_result <- dose_select(
+  name = c("tributyl phosphate", "1,7-dimethylxanthine"),
+  group_related = FALSE
+)
+
+special_result$access_names
+special_result$doses$compound_tributyl_phosphate
+special_result$plot$compound_tributyl_phosphate$raw
+special_result$plot$compound_1_7_dimethylxanthine$log
+```
+
+For `chemical_explore()` and `chemical_explore_summary()`, the result remains a
+table, with an additional `access_name` column. Use it to select a group without
+having to type punctuation in a chemical name:
+
+```r
+special_data <- chemical_explore(
+  name = c("tributyl phosphate", "1,7-dimethylxanthine"),
+  group_related = FALSE
+)
+
+special_data[special_data$access_name == "compound_tributyl_phosphate", ]
+```
 
 The matrix options are `matrix = "surfacewater"`, `matrix = "effluent"`, and `matrix = "combined"` (the default), which includes both matrices.
 
@@ -120,7 +188,7 @@ Searches match exact compound names or identifiers. `group_related = TRUE` (the 
 
 Summaries and dose selection use positive detections. Dose selection requires at least three positive, finite values and two distinct values. With 3–10 retained observations, both the app and R functions warn that dose selection may be unstable; the candidate series is still returned. These checks do not establish that a sparse dataset represents environmental exposure. The requested number of concentrations and spacing factor define a fixed geometric series. `center_dose` selects the position of the mean, median or estimated mode: D1 is the lowest concentration and the final dose is the highest. The default is `center_dose = 1`, placing the selected statistic at D1. There is no automatic lower concentration cutoff; the former `LOQ` argument has been removed.
 
-The dose table contains `dose`, `value`, and `relative_observed`. Status is `"below"`, `"within"` or `"above"` the observed range; `"center"` identifies the anchor and takes precedence over `"within"`. All requested concentrations are retained, including those outside the observed range. The existing dose-selection plots are returned in `result$plot`; there is no separate occurrence-plot function.
+The dose table contains `dose`, `value`, and `relative_observed`. Status is `"below"`, `"within"` or `"above"` the observed range; `"center"` identifies the anchor and takes precedence over `"within"`. All requested concentrations are retained, including those outside the observed range. The dose-selection plots are returned in `result$plot$raw` and `result$plot$log`; there is no separate occurrence-plot function.
 
 The dose summary contains:
 
@@ -193,7 +261,12 @@ are required; 3–10 observations produce a sparse-data warning. For dose positi
 those outside the observed range.
 
 The result contains the same `$doses`, `$summary` and `$plot` components as a
-single-compound `dose_select()` call. Concentrations and boundary differences
+single-compound `dose_select()` call, including separate ggplot objects in
+`my_dose_selection$plot$raw` and `my_dose_selection$plot$log`.
+`dose_select()` additionally returns `$access_names` for its matched compounds;
+the external-data function uses only the supplied numeric column and has no
+compound-access mapping.
+Concentrations and boundary differences
 retain the input units: values supplied in ng/L produce doses in ng/L, with no
 automatic unit conversion. Keep all input concentrations in the same units.
 

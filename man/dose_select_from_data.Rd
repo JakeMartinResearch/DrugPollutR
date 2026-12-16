@@ -48,6 +48,10 @@ relative floating-point tolerance.
 }
 \value{
 A list containing \code{doses}, \code{summary}, and \code{plot}.
+The \code{plot} component is a named list with \code{raw} and \code{log} ggplot
+objects, generated automatically for a linear and log10 concentration axis,
+respectively. Access them using \code{result$plot$raw} or \code{result$plot$log}
+to print, customise or save each plot independently.
 The dose table contains \code{dose}, \code{value}, and \code{relative_observed}:
 \code{"below"}, \code{"within"}, or \code{"above"} the observed range.
 The anchor dose is labelled \code{"center"}, taking precedence over \code{"within"}.
@@ -58,7 +62,8 @@ candidate dose range; and \code{lowest_difference} and \code{highest_difference}
 calculated as the lowest or highest dose minus the corresponding observed
 minimum or maximum. Counts include endpoints within numerical tolerance and
 sum to the number of retained observations. Summary calculations retain full
-precision. The plot compares the requested series with the observed distribution.
+precision. Both plots compare the requested series with the observed distribution
+and include the central statistic and observed range in their captions.
 Concentrations and boundary differences retain the input units.
 }
 \seealso{\code{\link{dose_select}} for dose selection from the bundled database.}
@@ -76,4 +81,6 @@ result <- dose_select_from_data(
 )
 result$doses
 result$summary
+raw_plot <- result$plot$raw
+log_plot <- result$plot$log
 }

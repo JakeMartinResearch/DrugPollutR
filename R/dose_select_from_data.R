@@ -101,12 +101,22 @@ dose_select_from_data <- function(data,
     "above" = "#D55E00"
   )
   plot_caption <- paste0(
-    "Dashed line: ", central_tendency, " at D", center_dose,
-    ". Shading: 5th-95th percentiles. Observed range: ",
-    format(min_val, digits = 4), "-", format(max_val, digits = 4), "."
+    "Dashed line: ", tolower(central_tendency), " of ",
+    format(center, digits = 6, scientific = FALSE, trim = TRUE), " at D", center_dose,
+    "\nShading: 5th-95th percentiles",
+    "\nObserved range: ",
+    format(min_val, digits = 6, scientific = FALSE, trim = TRUE), " to ",
+    format(max_val, digits = 6, scientific = FALSE, trim = TRUE)
   )
   plot_doses <- dose_df
-  plot_doses$label_height <- 0.04 + 0.06 * ((seq_len(n_doses) - 1) %% 3)
+  plot_doses$label_height <- 0.04
+  # Keep raw-scale labels level and readable when low doses cluster together.
+  raw_range <- range(c(dens_df$x, dose_list))
+  label_gap <- diff(raw_range) * 0.08
+  label_offset <- (seq_len(n_doses) - 1) * label_gap
+  plot_doses$label_x <- cummax(dose_list - label_offset) + label_offset
+  plot_doses$label_x <- plot_doses$label_x - max(0, max(plot_doses$label_x) - raw_range[2])
+  moved_labels <- plot_doses[abs(plot_doses$label_x - plot_doses$value) > diff(raw_range) * tolerance, ]
 
   base_plot <- ggplot2::ggplot(dens_df, ggplot2::aes(x = x, y = y)) +
     ggplot2::geom_line(linewidth = 1.2) +
@@ -121,6 +131,13 @@ dose_select_from_data <- function(data,
       linetype = "dashed",
       linewidth = 1
     ) +
+    ggplot2::geom_segment(
+      data = moved_labels,
+      ggplot2::aes(x = value, xend = label_x, y = 0, yend = max(dens_df$y) * label_height),
+      inherit.aes = FALSE,
+      color = "grey60",
+      linewidth = 0.3
+    ) +
     ggplot2::geom_point(
       data = plot_doses,
       ggplot2::aes(x = value, y = 0, color = relative_observed),
@@ -128,13 +145,16 @@ dose_select_from_data <- function(data,
     ) +
     ggplot2::geom_text(
       data = plot_doses,
-      ggplot2::aes(x = value, y = max(dens_df$y) * label_height, label = dose),
+      ggplot2::aes(x = label_x, y = max(dens_df$y) * label_height, label = dose),
       vjust = -0.5
     ) +
     ggplot2::scale_color_manual(values = range_colors, name = NULL) +
     ggplot2::labs(title = "Dose Selection (Raw Scale)", x = "Concentration", y = "Density", caption = plot_caption) +
     ggplot2::theme_minimal() +
-    ggplot2::theme(legend.position = "top")
+    ggplot2::theme(
+      legend.position = "top",
+      plot.caption = ggplot2::element_text(hjust = 0, size = 9, lineheight = 1.2)
+    )
 
   log_values <- log10(values)
   dens_log <- stats::density(log_values, n = 512)
@@ -174,11 +194,14 @@ dose_select_from_data <- function(data,
     ggplot2::scale_color_manual(values = range_colors, name = NULL) +
     ggplot2::labs(title = "Dose Selection (Log Scale)", x = "Concentration", y = "Density", caption = plot_caption) +
     ggplot2::theme_minimal() +
-    ggplot2::theme(legend.position = "top")
+    ggplot2::theme(
+      legend.position = "top",
+      plot.caption = ggplot2::element_text(hjust = 0, size = 9, lineheight = 1.2)
+    )
 
   list(
     doses = dose_df,
     summary = summary_tbl,
-    plot = patchwork::wrap_plots(base_plot, log_plot)
+    plot = list(raw = base_plot, log = log_plot)
   )
 }

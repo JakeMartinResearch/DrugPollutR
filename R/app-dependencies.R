@@ -4,6 +4,7 @@ app_dependency_references <- function() {
     data.table = data.table::setDT,
     dplyr = dplyr::filter,
     DT = DT::datatable,
+    patchwork = patchwork::wrap_plots,
     shinyWidgets = shinyWidgets::pickerInput
   )
 }
