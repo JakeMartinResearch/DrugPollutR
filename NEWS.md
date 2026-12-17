@@ -1,3 +1,9 @@
+# DrugPollutR 1.0.1
+
+Adds `central_tendency = "custom"` and `custom_value` to `dose_select()`,
+`dose_select_from_data()`, and the Shiny application. Missing or invalid custom
+values produce a warning and no dose series.
+
 # DrugPollutR 1.0.0
 
 First stable release of the ChemicalExploreR and DoseSelectR workflows.
