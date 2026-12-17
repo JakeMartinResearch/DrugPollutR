@@ -1,5 +1,9 @@
 # DrugPollutR
 
+<p align="center">
+  <img src="images/hex.png" alt="DrugPollutR hex logo">
+</p>
+
 DrugPollutR is an R package and Shiny app for exploring pharmaceutical occurrence data in surface water and wastewater effluent, and selecting candidate concentration series for ecotoxicology experiments.
 
 [Open the hosted app](https://jakemartinresearch.shinyapps.io/DrugPollutR/)
