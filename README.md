@@ -6,7 +6,9 @@
 
 DrugPollutR is an R package and Shiny app for exploring pharmaceutical occurrence data in surface water and wastewater effluent, and selecting candidate concentration series for ecotoxicology experiments.
 
-[Open the hosted app](https://jakemartinresearch.shinyapps.io/DrugPollutR/)
+[Open the hosted app on Posit Connect Cloud](https://jakemartinresearch-drugpollutr.share.connect.posit.cloud/)
+
+For maintainers, [deployment notes](inst/DEPLOYMENT.md) describe how to update the hosted app after code changes.
 
 ## Installation
 
