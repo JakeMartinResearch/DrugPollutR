@@ -24,7 +24,7 @@ test_that("colliding access names are distinct and stable across search subsets 
 
 test_that("searches retain original names and report safe access keys", {
   compounds <- c("tributyl phosphate", "1,7-dimethylxanthine")
-  expect_message(
+  expect_output(
     dat <- chemical_explore(name = compounds, group_related = FALSE),
     '"tributyl phosphate" -> compound_tributyl_phosphate'
   )
@@ -39,7 +39,7 @@ test_that("searches retain original names and report safe access keys", {
 
 test_that("dose access maps match safe compound keys and independently address both plots", {
   compounds <- c("tributyl phosphate", "1,7-dimethylxanthine")
-  expect_message(
+  expect_output(
     res <- dose_select(name = compounds, group_related = FALSE),
     "Full mapping: result\\$access_names"
   )
@@ -55,7 +55,7 @@ test_that("dose access maps match safe compound keys and independently address b
   expect_equal(single$doses, res$doses$compound_tributyl_phosphate)
   expect_named(single$plot, c("raw", "log"))
   expect_s3_class(single$doses, "data.frame")
-  expect_message(
+  expect_output(
     dose_select(name = "tributyl phosphate", group_related = FALSE),
     "One compound group: result\\$doses, result\\$summary, result\\$plot\\$raw, result\\$plot\\$log"
   )
@@ -63,16 +63,42 @@ test_that("dose access maps match safe compound keys and independently address b
 })
 
 test_that("summary aliases agree with searches and empty searches have no misleading keys", {
-  expect_message(
+  expect_output(
     summary <- chemical_explore_summary(name = "tributyl phosphate", group_related = FALSE),
     '"tributyl phosphate" -> compound_tributyl_phosphate'
   )
   expect_equal(summary$access_name, "compound_tributyl_phosphate")
   expect_equal(summary$compound_name, "tributyl phosphate")
-  expect_message(
+  expect_output(
     empty <- chemical_explore(name = "not_a_real_compound"),
     "No compound access names"
   )
   expect_equal(nrow(empty), 0)
   expect_true("access_name" %in% names(empty))
+})
+
+test_that("access notes use plain console output and can be hidden without changing results", {
+  for (fun in list(chemical_explore, chemical_explore_summary, dose_select)) {
+    output <- capture.output(
+      expect_message(
+        expect_warning(
+          result <- fun(name = "fluoxetine", show_citation = FALSE),
+          NA
+        ),
+        NA
+      )
+    )
+    expect_identical(output[1], "NOTES:")
+    expect_true('  "fluoxetine" -> compound_fluoxetine' %in% output)
+    expect_identical(tail(output, 2), c(
+      "Replace 'result' with the name of your saved object.",
+      "Set show_access_names = FALSE to hide this message."
+    ))
+    expect_false(any(grepl("\033", output, fixed = TRUE)))
+    expect_output(
+      quiet <- fun(name = "fluoxetine", show_access_names = FALSE, show_citation = FALSE),
+      NA
+    )
+    expect_equal(quiet, result)
+  }
 })

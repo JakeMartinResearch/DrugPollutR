@@ -162,6 +162,43 @@ name of your saved object. For searches returning many compounds, the message
 shows the first ten and explains how to retrieve the full mapping. Add
 `show_access_names = FALSE` to hide the message.
 
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `show_access_names` | `TRUE` | Print the compound access-name mapping and example access expressions. Set to `FALSE` to hide these notes. |
+| `show_citation` | `TRUE` | Print the package version, database provenance and citation reminder. Set to `FALSE` to hide this separate message. |
+
+Both arguments are available in `chemical_explore()`,
+`chemical_explore_summary()` and `dose_select()`. For example:
+
+```r
+fluoxetine <- chemical_explore(
+  name = "fluoxetine",
+  show_access_names = FALSE
+)
+
+result <- dose_select(
+  name = "fluoxetine",
+  show_access_names = FALSE
+)
+```
+
+With the default `show_access_names = TRUE`, a `chemical_explore()` call for
+fluoxetine prints:
+
+```text
+NOTES:
+Compound access names (original name -> access_name):
+  "fluoxetine" -> compound_fluoxetine
+Full mapping: unique(result[, c("parent_compound", "access_name"), with = FALSE])
+Example subset: result[result$access_name == "compound_fluoxetine", ]
+Replace 'result' with the name of your saved object.
+Set show_access_names = FALSE to hide this message.
+```
+
+These notes use normal console text rather than the message or warning channel;
+their colour follows your console theme. Use `show_citation = FALSE` as well if
+you also want to hide the separate provenance and citation message.
+
 All compound access names start with `compound_` and contain lowercase ASCII
 letters, digits and underscores. Spaces, punctuation and other characters are
 replaced with underscores. Names

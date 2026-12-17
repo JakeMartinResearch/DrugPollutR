@@ -33,12 +33,13 @@ compound_access_map <- function(compound_names, known_names = NULL) {
 
 report_compound_access <- function(access_names, result_type, group_var = NULL) {
   if (nrow(access_names) == 0) {
-    message("No compound access names: no matching occurrence records were returned.")
+    cat("NOTES:\nNo compound access names: no matching occurrence records were returned.\n")
     return(invisible(NULL))
   }
 
   shown <- utils::head(access_names, 10)
   lines <- c(
+    "NOTES:",
     "Compound access names (original name -> access_name):",
     paste0("  ", encodeString(shown$compound_name, quote = '"'), " -> ", shown$access_name)
   )
@@ -67,7 +68,11 @@ report_compound_access <- function(access_names, result_type, group_var = NULL) 
     )
   }
 
-  lines <- c(lines, "Replace 'result' with the name of your saved object. Set show_access_names = FALSE to hide this message.")
-  message(paste(lines, collapse = "\n"))
+  lines <- c(
+    lines,
+    "Replace 'result' with the name of your saved object.",
+    "Set show_access_names = FALSE to hide this message."
+  )
+  cat(paste(lines, collapse = "\n"), "\n", sep = "")
   invisible(NULL)
 }
