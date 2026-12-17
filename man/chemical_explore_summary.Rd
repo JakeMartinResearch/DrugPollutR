@@ -4,7 +4,8 @@
 \usage{
 chemical_explore_summary(name = NULL, CAS = NULL, CID = NULL,
   matrix = c("combined", "surfacewater", "effluent"),
-  group_related = TRUE, positive_only = TRUE, show_access_names = TRUE)
+  group_related = TRUE, positive_only = TRUE, show_access_names = TRUE,
+  show_citation = TRUE)
 }
 \arguments{
 \item{name}{Optional compound name or vector of compound names.}
@@ -15,6 +16,8 @@ chemical_explore_summary(name = NULL, CAS = NULL, CID = NULL,
 \item{positive_only}{Whether to keep only positive concentration values.}
 \item{show_access_names}{Whether to print the compound access-name mapping and
 example access expressions. At most ten groups are shown in the message.}
+\item{show_citation}{Whether to print the package version, database provenance
+and source-citation reminder after the call.}
 }
 \description{
 Returns the same descriptive statistics used by the Shiny app for selected
@@ -31,4 +34,5 @@ limits. The grouping column is placed first without duplicating it. An additiona
 \code{\link{chemical_explore}} and \code{\link{dose_select}}. Original compound
 names are retained. Set \code{show_access_names = FALSE} to suppress the mapping
 message.
+Set \code{show_citation = FALSE} to suppress the separate data-source message.
 }

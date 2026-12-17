@@ -117,16 +117,11 @@ dose_input_status <- function(dat, n_doses, spacing, center_dose = NULL) {
   list(level = level, messages = messages)
 }
 
+app_version <- paste0("v", utils::packageVersion("DrugPollutR"))
+generated_with <- getFromNamespace("drugpollutr_generated_with", "DrugPollutR")()
 export_citation_note <- paste(
-  "This database was compiled for Martin et al (2025) Environ. Sci. Technol. Lett. 2025, 12, 10, 1308-1313",
-  "(https://doi.org/10.1021/acs.estlett.5c00665). It is based on a filtered synthesis of three publicly available",
-  "datasets: (1) the NORMAN EMPODAT database for chemical occurrence (accessed 18/03/2025), (2) the",
-  "Umweltbundesamt Pharmaceuticals in the Environment database (PHARMS-UBA; accessed 19/12/2024), and (3)",
-  "Wilkinson et al. (2022) Pharmaceutical Pollution of the World's Rivers database. Data were restricted to",
-  "entries reported in mass per volume of water (e.g., \u00b5g/L) and relevant to surface water and wastewater",
-  "matrices (for details of the filtering process, please refer to Martin et al. (2025)). Users of this data",
-  "should cite the original sources of the data: NORMAN EMPODAT, PHARMS-UBA, and Wilkinson et al. (2022),",
-  "in conjunction with Martin et al (2025) https://doi.org/10.1021/acs.estlett.5c00665"
+  getFromNamespace("data_source_note", "DrugPollutR")(),
+  generated_with
 )
 
 write_export_with_citation <- function(dat, file) {
@@ -137,16 +132,24 @@ write_export_with_citation <- function(dat, file) {
   names(note_row) <- names(dat)
   names(blank_row) <- names(dat)
   
-  fwrite(as.data.table(note_row), file, col.names = FALSE)
+  # The UTF-8 marker supports Excel; scipen keeps small numeric cells as decimals.
+  fwrite(as.data.table(note_row), file, col.names = FALSE, bom = TRUE)
   fwrite(as.data.table(blank_row), file, col.names = FALSE, append = TRUE)
-  fwrite(dat, file, append = TRUE, col.names = TRUE)
+  fwrite(dat, file, append = TRUE, col.names = TRUE, scipen = 999)
 }
 
 # -----------------------------------------------------------------------
 # UI
 # -----------------------------------------------------------------------
 ui <- navbarPage(
-  title = "DrugPollutR",
+  title = tags$span(
+    "DrugPollutR",
+    tags$small(
+      app_version,
+      style = "display:block; font-size:0.6em; line-height:1.1; opacity:0.85;"
+    )
+  ),
+  windowTitle = "DrugPollutR",
   theme = bs_theme(version = 5, bootswatch = "flatly"),
   
   tabPanel(
@@ -343,10 +346,12 @@ server <- function(input, output, session) {
   # Matched compounds from compound_key
   matched_key <- eventReactive(input$search, {
     req(input$search_type)
-    req(length(input$search_values) > 0)
     
     search_col <- input$search_type
     vals <- as.character(input$search_values)
+    if (length(vals) == 0) {
+      return(compound_key[0])
+    }
     
     compound_key[get(search_col) %in% vals]
   })
@@ -408,7 +413,15 @@ server <- function(input, output, session) {
   
   # Filter env_data for selected result
   filtered_data <- reactive({
+    matched <- matched_key()
+    req(nrow(matched) > 0)
     req(input$active_result)
+    matched_values <- if (isTRUE(input$group_related)) {
+      matched$parent_compound
+    } else {
+      matched$compound_name
+    }
+    req(input$active_result %in% matched_values)
     
     dat <- copy(env_data)
     
@@ -427,7 +440,15 @@ server <- function(input, output, session) {
   })
   
   dose_filtered_data <- reactive({
+    matched <- matched_key()
+    req(nrow(matched) > 0)
     req(input$dose_active_result)
+    matched_values <- if (isTRUE(input$group_related)) {
+      matched$parent_compound
+    } else {
+      matched$compound_name
+    }
+    req(input$dose_active_result %in% matched_values)
     
     dat <- copy(env_data)
     
@@ -494,7 +515,8 @@ server <- function(input, output, session) {
       name = key_matches$compound_name,
       matrix = input$matrix,
       group_related = isTRUE(input$group_related),
-      show_access_names = FALSE
+      show_access_names = FALSE,
+      show_citation = FALSE
     )
   })
   
@@ -557,7 +579,8 @@ server <- function(input, output, session) {
       theme_minimal(base_size = 15) +
       labs(
         x = "Environmental concentration (µg/L, log10 scale)",
-        y = "Density"
+        y = "Density",
+        caption = generated_with
       )
   })
   
@@ -689,6 +712,7 @@ server <- function(input, output, session) {
   })
 
   current_dose_results <- reactive({
+    req(nrow(dose_filtered_data()) > 0)
     res <- dose_results()
     req(res)
     validate(need(
@@ -700,6 +724,13 @@ server <- function(input, output, session) {
   })
 
   output$dose_result_note <- renderUI({
+    dat <- tryCatch(
+      dose_filtered_data(),
+      shiny.silent.error = function(e) NULL
+    )
+    if (is.null(dat)) {
+      return(div(class = "alert alert-info", "Search for compounds in ChemicalExploreR, then choose a result here."))
+    }
     res <- dose_results()
     req(res)
     if (!identical(res$settings, dose_settings())) {

@@ -6,7 +6,7 @@ dose_select(name = NULL, CAS = NULL, CID = NULL,
   matrix = c("combined", "surfacewater", "effluent"),
   group_related = TRUE, central_tendency = "median",
   spacing_factor = 3.2, n_doses = 5, center_dose = 1,
-  show_access_names = TRUE)
+  show_access_names = TRUE, show_citation = TRUE)
 }
 \arguments{
 \item{name}{Optional compound name or vector of compound names.}
@@ -23,6 +23,8 @@ selected statistic at the lowest dose. Positions run from the lowest to the high
 \item{show_access_names}{Whether to print the original-name to access-name mapping
 and example result access paths. At most ten groups are shown; the full mapping
 is returned in \code{result$access_names}.}
+\item{show_citation}{Whether to print the package version, database provenance
+and source-citation reminder after the call.}
 }
 \description{
 Filters the bundled occurrence records and passes each compound group separately
@@ -77,6 +79,7 @@ Multiple search terms that resolve to a single group retain the single-group for
 For one group, omit the compound key and use \code{result$doses},
 \code{result$summary}, \code{result$plot$raw}, or \code{result$plot$log}.
 Set \code{show_access_names = FALSE} to suppress the mapping message.
+Set \code{show_citation = FALSE} to suppress the separate data-source message.
 }
 \seealso{\code{\link{dose_select_from_data}} for dose selection from your own data.}
 \examples{

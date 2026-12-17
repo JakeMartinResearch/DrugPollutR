@@ -22,6 +22,21 @@ DrugPollutR::run_app()
 - **ChemicalExploreR:** search by compound name, CAS number or PubChem CID; filter by matrix; inspect plots and download occurrence records and summaries.
 - **DoseSelectR:** choose a central tendency, number of concentrations, spacing factor and the dose position occupied by the selected statistic. Generate and download the candidates, with any concentrations outside the observed range clearly flagged. Download the raw-axis and log-axis plots separately as PDF or PNG.
 
+The app shows its installed version below DrugPollutR. Exported CSV source notes
+and dose-plot captions include `Generated with DrugPollutR v1.0.0` (using the
+installed version). CSV files retain the full source note in the first row and
+a blank second row. They use UTF-8 with a byte-order mark for Excel, and numeric
+values are written as unquoted decimals, including small concentrations.
+When importing a downloaded table into R, skip the first two rows:
+
+```r
+downloaded_data <- read.csv(
+  "filtered_data.csv",
+  skip = 2,
+  fileEncoding = "UTF-8-BOM"
+)
+```
+
 ## Use the functions
 
 The same data and dose-selection tools can be used directly in R. Search by compound name with `name`, CAS registry number with `CAS`, or PubChem compound identifier with `CID`:
@@ -279,6 +294,13 @@ it, or call it separately for each group.
 ## Data provenance
 
 The package includes a static, processed snapshot derived from the occurrence-data synthesis in [Martin et al. (2025)](https://doi.org/10.1021/acs.estlett.5c00665). It does not query external databases or update automatically.
+
+`chemical_explore()`, `chemical_explore_summary()` and `dose_select()` print the
+package version, database provenance and source-citation reminder once per call.
+Use `show_citation = FALSE` to suppress this message in scripts. This is separate
+from `show_access_names = FALSE`, which suppresses the access-name guidance.
+`dose_select_from_data()` uses your supplied data and does not print the bundled
+database's source note.
 
 The source datasets are:
 

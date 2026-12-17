@@ -4,7 +4,8 @@
 \usage{
 chemical_explore(name = NULL, CAS = NULL, CID = NULL,
   matrix = c("combined", "surfacewater", "effluent"),
-  group_related = TRUE, positive_only = TRUE, show_access_names = TRUE)
+  group_related = TRUE, positive_only = TRUE, show_access_names = TRUE,
+  show_citation = TRUE)
 }
 \arguments{
 \item{name}{Optional compound name or vector of compound names.}
@@ -16,6 +17,8 @@ chemical_explore(name = NULL, CAS = NULL, CID = NULL,
 \item{show_access_names}{Whether to print the original-name to access-name mapping
 and example access expressions. At most ten groups are shown in the message;
 the full mapping is available from the returned table.}
+\item{show_citation}{Whether to print the package version, database provenance
+and source-citation reminder after the call.}
 }
 \description{
 Returns the full bundled occurrence table, or a filtered table for specific
@@ -33,5 +36,6 @@ compound forms otherwise.
 For a saved object \code{result}, use
 \code{result[result$access_name == "compound_tributyl_phosphate", ]} to select a group.
 Searches continue to use original names or CAS/CID identifiers, rather than the
-access names. Set \code{show_access_names = FALSE} to suppress the message.
+access names. Set \code{show_access_names = FALSE} to suppress the mapping message.
+Set \code{show_citation = FALSE} to suppress the separate data-source message.
 }

@@ -1,6 +1,6 @@
 Package: DrugPollutR
 Title: Explore Aquatic Occurrence Data and Select Environmentally Grounded Doses
-Version: 0.2.0
+Version: 1.0.0
 Authors@R:
     c(
         person("Jake", "Martin", email = "jake.martin@deakin.edu.au", role = c("aut", "cre"),

@@ -34,7 +34,7 @@ test_that("searches retain original names and report safe access keys", {
   expect_true(all(dat[dat$access_name == "compound_tributyl_phosphate", ]$compound_name == "tributyl phosphate"))
   one <- chemical_explore(name = "tributyl phosphate", group_related = FALSE, show_access_names = FALSE)
   expect_equal(unique(one$access_name), "compound_tributyl_phosphate")
-  expect_message(chemical_explore(name = "fluoxetine", show_access_names = FALSE), NA)
+  expect_message(chemical_explore(name = "fluoxetine", show_access_names = FALSE, show_citation = FALSE), NA)
 })
 
 test_that("dose access maps match safe compound keys and independently address both plots", {
@@ -59,7 +59,7 @@ test_that("dose access maps match safe compound keys and independently address b
     dose_select(name = "tributyl phosphate", group_related = FALSE),
     "One compound group: result\\$doses, result\\$summary, result\\$plot\\$raw, result\\$plot\\$log"
   )
-  expect_message(dose_select(name = "fluoxetine", show_access_names = FALSE), NA)
+  expect_message(dose_select(name = "fluoxetine", show_access_names = FALSE, show_citation = FALSE), NA)
 })
 
 test_that("summary aliases agree with searches and empty searches have no misleading keys", {

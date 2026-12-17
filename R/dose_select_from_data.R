@@ -106,7 +106,8 @@ dose_select_from_data <- function(data,
     "\nShading: 5th-95th percentiles",
     "\nObserved range: ",
     format(min_val, digits = 6, scientific = FALSE, trim = TRUE), " to ",
-    format(max_val, digits = 6, scientific = FALSE, trim = TRUE)
+    format(max_val, digits = 6, scientific = FALSE, trim = TRUE),
+    "\n", drugpollutr_generated_with()
   )
   plot_doses <- dose_df
   plot_doses$label_height <- 0.04

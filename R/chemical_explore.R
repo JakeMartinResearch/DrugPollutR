@@ -107,7 +107,8 @@ chemical_explore <- function(name = NULL,
                              matrix = c("combined", "surfacewater", "effluent"),
                              group_related = TRUE,
                              positive_only = TRUE,
-                             show_access_names = TRUE) {
+                             show_access_names = TRUE,
+                             show_citation = TRUE) {
   matrix <- match.arg(matrix)
 
   dat <- read_occurrence_data(positive_only = positive_only)
@@ -149,6 +150,10 @@ chemical_explore <- function(name = NULL,
     report_compound_access(access_names, result_type = "data", group_var = group_var)
   }
 
+  if (isTRUE(show_citation)) {
+    report_data_sources()
+  }
+
   dat
 }
 
@@ -158,7 +163,8 @@ chemical_explore_summary <- function(name = NULL,
                                      matrix = c("combined", "surfacewater", "effluent"),
                                      group_related = TRUE,
                                      positive_only = TRUE,
-                                     show_access_names = TRUE) {
+                                     show_access_names = TRUE,
+                                     show_citation = TRUE) {
   dat <- chemical_explore(
     name = name,
     CAS = CAS,
@@ -166,12 +172,16 @@ chemical_explore_summary <- function(name = NULL,
     matrix = matrix,
     group_related = group_related,
     positive_only = positive_only,
-    show_access_names = FALSE
+    show_access_names = FALSE,
+    show_citation = FALSE
   )
 
   if (nrow(dat) == 0) {
     if (isTRUE(show_access_names)) {
       report_compound_access(compound_access_map(character()), result_type = "summary")
+    }
+    if (isTRUE(show_citation)) {
+      report_data_sources()
     }
     return(data.table::data.table())
   }
@@ -216,6 +226,10 @@ chemical_explore_summary <- function(name = NULL,
     report_compound_access(access_names, result_type = "summary", group_var = group_var)
   }
 
+  if (isTRUE(show_citation)) {
+    report_data_sources()
+  }
+
   summary_dt[]
 }
 
@@ -228,7 +242,8 @@ dose_select <- function(name = NULL,
                         spacing_factor = 3.2,
                         n_doses = 5,
                         center_dose = 1,
-                        show_access_names = TRUE) {
+                        show_access_names = TRUE,
+                        show_citation = TRUE) {
   dat <- chemical_explore(
     name = name,
     CAS = CAS,
@@ -236,7 +251,8 @@ dose_select <- function(name = NULL,
     matrix = matrix,
     group_related = group_related,
     positive_only = TRUE,
-    show_access_names = FALSE
+    show_access_names = FALSE,
+    show_citation = FALSE
   )
 
   if (nrow(dat) == 0) {
@@ -282,6 +298,10 @@ dose_select <- function(name = NULL,
 
   if (isTRUE(show_access_names)) {
     report_compound_access(access_names, result_type = "dose")
+  }
+
+  if (isTRUE(show_citation)) {
+    report_data_sources()
   }
 
   result
