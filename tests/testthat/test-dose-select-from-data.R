@@ -132,3 +132,66 @@ test_that("dose_select_from_data rejects insufficient data and invalid design se
     expect_error(dose_select_from_data(dat, "value", center_dose = position))
   }
 })
+
+test_that("custom concentrations anchor any dose position and retain input units", {
+  dat <- data.frame(concentration_ng_l = rep(c(1, 2, 4, 8, 16), 3))
+  for (position in c(1, 3, 5)) {
+    res <- dose_select_from_data(
+      dat, "concentration_ng_l",
+      central_tendency = "custom", custom_value = 0.005,
+      spacing_factor = 2, n_doses = 5, center_dose = position
+    )
+    expect_equal(res$doses$value, 0.005 * 2^(seq_len(5) - position))
+    expect_equal(res$doses$value[position], 0.005)
+    expect_equal(res$doses$relative_observed[position], "center")
+    expect_equal(sum(res$summary[2:4]), nrow(dat))
+    expect_match(res$plot$raw$labels$caption, "custom value of 0.005", fixed = TRUE)
+    expect_match(res$plot$log$labels$caption, paste0("at D", position), fixed = TRUE)
+    raw_build <- ggplot2::ggplot_build(res$plot$raw)
+    log_build <- ggplot2::ggplot_build(res$plot$log)
+    expect_equal(raw_build$data[[3]]$xintercept, 0.005)
+    expect_equal(log_build$data[[3]]$xintercept, log10(0.005))
+  }
+})
+
+test_that("custom values outside the observed range retain coverage calculations", {
+  dat <- data.frame(value = rep(c(1, 2, 4, 8, 16), 3))
+  below <- dose_select_from_data(
+    dat, "value", central_tendency = "custom", custom_value = 0.25,
+    spacing_factor = 2, n_doses = 3, center_dose = 2
+  )
+  above <- dose_select_from_data(
+    dat, "value", central_tendency = "custom", custom_value = 64,
+    spacing_factor = 2, n_doses = 3, center_dose = 2
+  )
+  expect_equal(below$doses$relative_observed, c("below", "center", "below"))
+  expect_equal(above$doses$relative_observed, c("above", "center", "above"))
+  expect_equal(below$summary$observations_above_range, 15)
+  expect_equal(above$summary$observations_below_range, 15)
+  expect_equal(below$summary$percent_distribution_covered, 0)
+  expect_equal(above$summary$percent_distribution_covered, 0)
+})
+
+test_that("missing or invalid custom values warn and return no dose series", {
+  dat <- data.frame(value = 1:11)
+  expect_warning(
+    missing <- dose_select_from_data(dat, "value", central_tendency = "custom"),
+    "supply custom_value"
+  )
+  expect_null(missing)
+  invalid_values <- list(NULL, numeric(), NA_real_, NaN, Inf, -Inf, 0, -1,
+                         "0.005", c(0.005, 0.01), TRUE, 1 + 1i, list(0.005))
+  for (value in invalid_values) {
+    expect_warning(
+      res <- dose_select_from_data(
+        dat, "value", central_tendency = "custom", custom_value = value
+      ),
+      "single finite positive number"
+    )
+    expect_null(res)
+  }
+  expect_equal(
+    dose_select_from_data(dat, "value", custom_value = NA_real_)$doses,
+    dose_select_from_data(dat, "value")$doses
+  )
+})

@@ -244,7 +244,7 @@ The matrix options are `matrix = "surfacewater"`, `matrix = "effluent"`, and `ma
 
 Searches match exact compound names or identifiers. `group_related = TRUE` (the default) pools records using the supplied parent-compound mapping; this includes salts, synonyms, esters and some conjugates and transformation products. Set `group_related = FALSE` to keep the recorded compound forms separate. Users should assess whether pooling is appropriate for their purpose. Bundled concentrations are expressed in µg/L. `chemical_explore_summary()` returns uniquely named columns and rounds concentration statistics to four decimal places (0.0001 µg/L).
 
-Summaries and dose selection use positive detections. Dose selection requires at least three positive, finite values and two distinct values. With 3–10 retained observations, both the app and R functions warn that dose selection may be unstable; the candidate series is still returned. These checks do not establish that a sparse dataset represents environmental exposure. The requested number of concentrations and spacing factor define a fixed geometric series. `center_dose` selects the position of the mean, median or estimated mode: D1 is the lowest concentration and the final dose is the highest. The default is `center_dose = 1`, placing the selected statistic at D1. There is no automatic lower concentration cutoff; the former `LOQ` argument has been removed.
+Summaries and dose selection use positive detections. Dose selection requires at least three positive, finite values and two distinct values. With 3–10 retained observations, both the app and R functions warn that dose selection may be unstable; the candidate series is still returned. These checks do not establish that a sparse dataset represents environmental exposure. The requested number of concentrations and spacing factor define a fixed geometric series. `center_dose` selects the position of the mean, median, estimated mode or custom value: D1 is the lowest concentration and the final dose is the highest. The default is `center_dose = 1`, placing the selected value at D1. There is no automatic lower concentration cutoff; the former `LOQ` argument has been removed.
 
 The dose table contains `dose`, `value`, and `relative_observed`. Status is `"below"`, `"within"` or `"above"` the observed range; `"center"` identifies the anchor and takes precedence over `"within"`. All requested concentrations are retained, including those outside the observed range. The dose-selection plots are returned in `result$plot$raw` and `result$plot$log`; there is no separate occurrence-plot function.
 
@@ -305,18 +305,44 @@ Both dose-selection functions use these design arguments and defaults:
 
 | Argument | Default | Meaning |
 | --- | --- | --- |
-| `central_tendency` | `"median"` | Statistic used to anchor the series: `"median"`, `"mean"`, or a kernel-density estimate of the `"mode"`. |
+| `central_tendency` | `"median"` | Anchor for the series: `"median"`, `"mean"`, a kernel-density estimate of the `"mode"`, or `"custom"`. |
+| `custom_value` | `NULL` | A single finite positive concentration when `central_tendency = "custom"`; in micrograms per litre for `dose_select()`, or the input concentration units for `dose_select_from_data()`. Ignored for other central tendencies. |
 | `n_doses` | `5` | Number of doses; an integer of at least three. |
 | `spacing_factor` | `3.2` | Multiplicative factor between adjacent doses; must be finite and greater than one. |
-| `center_dose` | `1` | Position of the selected statistic, from the lowest dose (`1`) to the highest (`n_doses`). The example uses `3`. |
+| `center_dose` | `1` | Position of the selected statistic or custom value, from the lowest dose (`1`) to the highest (`n_doses`). The example uses `3`. |
 
 `dose_select_from_data()` reads the selected column, removes missing,
-non-finite, zero and negative values, and calculates the selected statistic from
-the retained observations. At least three observations and two distinct values
+non-finite, zero and negative values, and uses the selected statistic from
+the retained observations or the supplied custom value. At least three observations and two distinct values
 are required; 3–10 observations produce a sparse-data warning. For dose position
 `i`, the concentration is `center * spacing_factor^(i - center_dose)`, where
-`center` is the selected statistic. All requested doses are retained, including
-those outside the observed range.
+`center` is the selected statistic or custom value. All requested doses are
+retained, including those outside the observed range.
+
+To choose your own concentration, use `central_tendency = "custom"` and
+supply `custom_value`:
+
+```r
+result <- dose_select(
+  name = "fluoxetine",
+  matrix = "combined",
+  group_related = TRUE,
+  central_tendency = "custom",
+  n_doses = 5,
+  spacing_factor = 3.2,
+  center_dose = 1,
+  custom_value = 0.005
+)
+result$doses
+```
+
+The custom value occupies `center_dose` and is applied to each matched
+compound group. It must use the same units as the occurrence concentrations.
+If it is missing, non-numeric, non-finite, zero or negative, the R functions
+warn and return `NULL` without generating doses. In the Shiny app, select
+**Custom** under **Central tendency** and enter **Custom concentration**.
+The app warns and blocks generation until a valid value is entered. Changing
+the custom concentration requires generating the results again before export.
 
 The result contains the same `$doses`, `$summary` and `$plot` components as a
 single-compound `dose_select()` call, including separate ggplot objects in

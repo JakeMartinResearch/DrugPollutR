@@ -197,3 +197,54 @@ test_that("identifier searches agree and summaries have unique names at four dec
   expect_equal(summary_tbl$Q05, 0.0008)
   expect_equal(summary_tbl$Min, 0.0001)
 })
+
+test_that("dose_select forwards a custom value to each matched compound group", {
+  res <- dose_select(
+    name = "fluoxetine", matrix = "combined", group_related = TRUE,
+    central_tendency = "custom", n_doses = 5, spacing_factor = 3.2,
+    center_dose = 1, custom_value = 0.005,
+    show_access_names = FALSE, show_citation = FALSE
+  )
+  expect_equal(res$doses$value, c(0.005, 0.016, 0.0512, 0.16384, 0.524288))
+  dat <- chemical_explore(
+    name = "fluoxetine", show_access_names = FALSE, show_citation = FALSE
+  )
+  direct <- dose_select_from_data(
+    dat, "value", central_tendency = "custom", custom_value = 0.005
+  )
+  expect_equal(res$doses, direct$doses)
+  expect_equal(res$summary, direct$summary)
+
+  grouped <- dose_select(
+    name = c("fluoxetine", "sertraline"),
+    central_tendency = "custom", custom_value = 0.005,
+    center_dose = 3, show_access_names = FALSE, show_citation = FALSE
+  )
+  for (doses in grouped$doses) {
+    expect_equal(doses$value, 0.005 * 3.2^(-2:2))
+  }
+})
+
+test_that("dose_select warns once and returns NULL for missing custom values", {
+  warnings <- character()
+  res <- withCallingHandlers(
+    dose_select(
+      name = c("fluoxetine", "sertraline"),
+      central_tendency = "custom"
+    ),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_null(res)
+  expect_length(warnings, 1)
+  expect_match(warnings, "supply custom_value")
+  expect_warning(
+    invalid <- dose_select(
+      name = "fluoxetine", central_tendency = "custom", custom_value = 0
+    ),
+    "single finite positive number"
+  )
+  expect_null(invalid)
+})

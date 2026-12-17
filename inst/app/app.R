@@ -62,7 +62,8 @@ make_choice_vector <- function(search_type, key_dt) {
   sort(vals)
 }
 
-dose_input_status <- function(dat, n_doses, spacing, center_dose = NULL) {
+dose_input_status <- function(dat, n_doses, spacing, center_dose = NULL,
+                              central_tendency = "median", custom_value = NULL) {
   messages <- character()
   level <- "success"
   
@@ -114,7 +115,15 @@ dose_input_status <- function(dat, n_doses, spacing, center_dose = NULL) {
     messages <- c(messages, "Choose a center dose between D1 and the number of doses.")
   }
   
-  list(level = level, messages = messages)
+  invalid_custom <- identical(central_tendency, "custom") &&
+    (length(custom_value) != 1 || !is.finite(custom_value) || custom_value <= 0)
+
+  if (invalid_custom) {
+    if (level != "danger") level <- "warning"
+    messages <- c(messages, "Enter a custom concentration greater than zero before generating doses.")
+  }
+
+  list(level = level, messages = messages, valid = level != "danger" && !invalid_custom)
 }
 
 app_version <- paste0("v", utils::packageVersion("DrugPollutR"))
@@ -245,7 +254,17 @@ ui <- navbarPage(
         selectInput(
           "central",
           "Central tendency",
-          choices = c("Median" = "median", "Mean" = "mean", "Mode (estimated)" = "mode")
+          choices = c("Median" = "median", "Mean" = "mean", "Mode (estimated)" = "mode", "Custom" = "custom")
+        ),
+        conditionalPanel(
+          condition = "input.central === 'custom'",
+          numericInput(
+            "custom_value",
+            "Custom concentration (\u00b5g/L)",
+            value = NA_real_,
+            min = 0,
+            step = "any"
+          )
         ),
         numericInput(
           "n_doses",
@@ -268,7 +287,7 @@ ui <- navbarPage(
           choices = stats::setNames(1:5, paste0("D", 1:5)),
           selected = 1
         ),
-        helpText("The selected dose will be equal to the observed mean, median, or mode"),
+        helpText("The selected dose will equal the observed mean, median, estimated mode, or your custom concentration."),
         helpText("Doses outside the observed range are retained and flagged in the results and download."),
         hr(),
         
@@ -622,7 +641,10 @@ server <- function(input, output, session) {
       )
     }
     
-    status <- dose_input_status(dat, input$n_doses, input$spacing, as.numeric(input$center_dose))
+    status <- dose_input_status(
+      dat, input$n_doses, input$spacing, as.numeric(input$center_dose),
+      input$central, input$custom_value
+    )
     
     if (length(status$messages) == 0) {
       return(
@@ -645,6 +667,7 @@ server <- function(input, output, session) {
       matrix = input$matrix,
       group_related = isTRUE(input$group_related),
       central_tendency = input$central,
+      custom_value = if (identical(input$central, "custom")) input$custom_value else NULL,
       n_doses = input$n_doses,
       spacing_factor = input$spacing,
       center_dose = as.numeric(input$center_dose)
@@ -655,9 +678,12 @@ server <- function(input, output, session) {
   dose_results <- eventReactive(input$run_doses, {
     dat <- dose_filtered_data()
     settings <- dose_settings()
-    status <- dose_input_status(dat, input$n_doses, input$spacing, settings$center_dose)
+    status <- dose_input_status(
+      dat, input$n_doses, input$spacing, settings$center_dose,
+      settings$central_tendency, settings$custom_value
+    )
     
-    if (status$level == "danger") {
+    if (!isTRUE(status$valid)) {
       return(list(
         ok = FALSE,
         message = paste(status$messages, collapse = " "),
@@ -677,7 +703,8 @@ server <- function(input, output, session) {
           central_tendency = input$central,
           spacing_factor   = input$spacing,
           n_doses          = input$n_doses,
-          center_dose      = settings$center_dose
+          center_dose      = settings$center_dose,
+          custom_value     = settings$custom_value
         ),
         warning = function(w) {
           if (!conditionMessage(w) %in% status$messages) {
@@ -742,6 +769,10 @@ server <- function(input, output, session) {
     stats <- res$result$summary
     outside <- sum(res$result$doses$relative_observed %in% c("below", "above"))
     center_value <- res$result$doses$value[res$settings$center_dose]
+    tolerance <- sqrt(.Machine$double.eps)
+    center_outside <- center_value < res$observed_min * (1 - tolerance) ||
+      center_value > res$observed_max * (1 + tolerance)
+    outside <- outside + as.integer(center_outside)
     div(
       class = paste("alert", if (outside > 0) "alert-warning" else "alert-success"),
       tags$p(paste0(
@@ -758,9 +789,12 @@ server <- function(input, output, session) {
         tags$strong(paste0(
           outside,
           if (outside == 1) " dose falls" else " doses fall",
-          " outside the observed range and ",
-          if (outside == 1) "is" else "are",
-          " flagged below and in the download."
+          " outside the observed range.",
+          if (center_outside) {
+            " The custom center dose remains labelled 'center' in the table and download."
+          } else {
+            " Outside doses are flagged below and in the download."
+          }
         ))
       } else {
         "All candidate doses are within the observed range."
@@ -860,6 +894,7 @@ server <- function(input, output, session) {
         matrix = res$settings$matrix,
         group_related = res$settings$group_related,
         central_tendency = res$settings$central_tendency,
+        custom_value = if (is.null(res$settings$custom_value)) NA_real_ else res$settings$custom_value,
         center_dose = res$settings$center_dose,
         center_value = value[relative_observed == "center"],
         number_of_doses = res$settings$n_doses,

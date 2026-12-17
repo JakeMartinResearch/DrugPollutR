@@ -243,7 +243,12 @@ dose_select <- function(name = NULL,
                         n_doses = 5,
                         center_dose = 1,
                         show_access_names = TRUE,
-                        show_citation = TRUE) {
+                        show_citation = TRUE,
+                        custom_value = NULL) {
+  if (!validate_dose_custom_value(central_tendency, custom_value)) {
+    return(NULL)
+  }
+
   dat <- chemical_explore(
     name = name,
     CAS = CAS,
@@ -279,7 +284,8 @@ dose_select <- function(name = NULL,
       central_tendency = central_tendency,
       spacing_factor = spacing_factor,
       n_doses = n_doses,
-      center_dose = center_dose
+      center_dose = center_dose,
+      custom_value = custom_value
     )
   })
   names(results) <- access_names$access_name

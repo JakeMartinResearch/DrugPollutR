@@ -1,9 +1,31 @@
+validate_dose_custom_value <- function(central_tendency, custom_value) {
+  if (!identical(tolower(central_tendency), "custom")) {
+    return(TRUE)
+  }
+
+  if (!is.numeric(custom_value) || is.complex(custom_value) ||
+      length(custom_value) != 1 || !is.finite(custom_value) || custom_value <= 0) {
+    warning(
+      'When central_tendency = "custom", supply custom_value as a single finite positive number. No doses were generated.',
+      call. = FALSE
+    )
+    return(FALSE)
+  }
+
+  TRUE
+}
+
 dose_select_from_data <- function(data,
                                   variable,
                                   central_tendency = "median",
                                   spacing_factor = 3.2,
                                   n_doses = 5,
-                                  center_dose = 1) {
+                                  center_dose = 1,
+                                  custom_value = NULL) {
+  if (!validate_dose_custom_value(central_tendency, custom_value)) {
+    return(NULL)
+  }
+
   values <- data[[variable]]
   values <- values[is.finite(values) & values > 0]
 
@@ -37,6 +59,7 @@ dose_select_from_data <- function(data,
     tolower(central_tendency),
     "mean" = mean(values),
     "median" = stats::median(values),
+    "custom" = custom_value,
     "mode" = {
       dens <- stats::density(values, from = min(values), to = max(values))
       dens$x[which.max(dens$y)]
@@ -101,7 +124,8 @@ dose_select_from_data <- function(data,
     "above" = "#D55E00"
   )
   plot_caption <- paste0(
-    "Dashed line: ", tolower(central_tendency), " of ",
+    "Dashed line: ", tolower(central_tendency),
+    if (tolower(central_tendency) == "custom") " value of " else " of ",
     format(center, digits = 6, scientific = FALSE, trim = TRUE), " at D", center_dose,
     "\nShading: 5th-95th percentiles",
     "\nObserved range: ",

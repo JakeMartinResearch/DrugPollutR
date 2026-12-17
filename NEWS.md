@@ -17,6 +17,9 @@ First stable release of the ChemicalExploreR and DoseSelectR workflows.
 
 - Default settings are the median, five doses, a spacing factor of 3.2, and the
   central tendency assigned to D1.
+- Set `central_tendency = "custom"` and supply `custom_value` to anchor the
+  series at your own concentration in both dose-selection functions and the
+  Shiny app. Missing or invalid custom values produce a warning and no doses.
 - Requested candidates outside the observed range are retained and flagged.
 - Raw- and log-scale plots show the occurrence distribution and dose candidates,
   with improved label placement and explanatory captions.
